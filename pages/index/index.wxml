@@ -1,0 +1,139 @@
+<view class="page">
+    <view class="hero">
+        <text class="eyebrow">CII ESTIMATOR</text>
+        <text class="title">{{title}}</text>
+        <text class="subtitle">{{subtitle}}</text>
+    </view>
+
+    <view class="form-card">
+        <view class="error-banner" wx:if="{{formError !== ''}}">
+            <text class="error-title">请先修正以下问题</text>
+            <text class="error-message">{{formError}}</text>
+        </view>
+
+        <text class="section-title">1. 船舶基础信息</text>
+        <view class="field-grid">
+            <view class="field-card">
+                <text class="field-label">船型 <text class="required">*</text></text>
+                <picker mode="selector" range="{{shipTypes}}" range-key="label" value="{{shipTypeIndex}}" bindchange="onShipTypeChange">
+                    <view class="picker-value">{{shipTypeLabel}}</view>
+                </picker>
+            </view>
+            <view class="field-card">
+                <text class="field-label">{{capacityLabel}} <text class="required">*</text></text>
+                <input class="field-input" type="number" placeholder="例如 63500" value="{{form.capacity}}" data-field="capacity" bindinput="handleInput" />
+                <text class="field-error" wx:if="{{errors.capacity}}">{{errors.capacity}}</text>
+            </view>
+            <view class="field-card">
+                <text class="field-label">基准年份</text>
+                <picker mode="selector" range="{{years}}" value="{{yearIndex}}" bindchange="onYearChange">
+                    <view class="picker-value">{{form.baseYear}} 年</view>
+                </picker>
+            </view>
+            <view class="field-card">
+                <text class="field-label">年航行海里 <text class="required">*</text></text>
+                <input class="field-input" type="number" placeholder="例如 55000" value="{{form.distanceNm}}" data-field="distanceNm" bindinput="handleInput" />
+                <text class="field-error" wx:if="{{errors.distanceNm}}">{{errors.distanceNm}}</text>
+            </view>
+        </view>
+
+        <view class="divider"></view>
+        <text class="section-title">2. 主机 / 辅机功率与燃料类型</text>
+        <view class="field-grid">
+            <view class="field-card">
+                <text class="field-label">主机额定功率 MCR（kW）</text>
+                <input class="field-input" type="number" placeholder="例如 24000" value="{{form.meKw}}" data-field="meKw" bindinput="handleInput" />
+                <text class="field-error" wx:if="{{errors.meKw}}">{{errors.meKw}}</text>
+            </view>
+            <view class="field-card">
+                <text class="field-label">辅机功率（kW）</text>
+                <input class="field-input" type="number" placeholder="例如 1500" value="{{form.auxKw}}" data-field="auxKw" bindinput="handleInput" />
+            </view>
+            <view class="field-card">
+                <text class="field-label">主机燃料类型</text>
+                <picker mode="selector" range="{{fuels}}" range-key="label" value="{{mainFuelIndex}}" bindchange="onMainFuelChange">
+                    <view class="picker-value">{{mainFuelLabel}}</view>
+                </picker>
+            </view>
+            <view class="field-card">
+                <text class="field-label">辅机燃料类型</text>
+                <picker mode="selector" range="{{fuels}}" range-key="label" value="{{auxFuelIndex}}" bindchange="onAuxFuelChange">
+                    <view class="picker-value">{{auxFuelLabel}}</view>
+                </picker>
+            </view>
+        </view>
+        <text class="hint">燃油模式下功率仅随结果留档；功率航速模式下用于估算油耗。</text>
+
+        <view class="divider"></view>
+        <text class="section-title">3. 选择估算方式</text>
+        <view class="mode-switch">
+            <view class="mode-option {{mode === 'fuel' ? 'mode-active' : ''}}" data-mode="fuel" bindtap="onModeChange">
+                <text class="mode-title">按燃油消耗</text>
+                <text class="mode-desc">填写年度油耗，直接算 CII</text>
+            </view>
+            <view class="mode-option {{mode === 'power' ? 'mode-active' : ''}}" data-mode="power" bindtap="onModeChange">
+                <text class="mode-title">按功率 / 航速</text>
+                <text class="mode-desc">由功率与航速估算油耗</text>
+            </view>
+        </view>
+
+        <view class="mode-panel" wx:if="{{mode === 'fuel'}}">
+            <view class="field-grid">
+                <view class="field-card">
+                    <text class="field-label">主机燃油消耗（吨/年）</text>
+                    <input class="field-input" type="number" placeholder="例如 5200" value="{{form.mainFuelT}}" data-field="mainFuelT" bindinput="handleInput" />
+                </view>
+                <view class="field-card">
+                    <text class="field-label">辅机燃油消耗（吨/年）</text>
+                    <input class="field-input" type="number" placeholder="例如 400" value="{{form.auxFuelT}}" data-field="auxFuelT" bindinput="handleInput" />
+                </view>
+            </view>
+            <text class="field-error" wx:if="{{errors.mainFuelT}}">{{errors.mainFuelT}}</text>
+        </view>
+
+        <view class="mode-panel" wx:if="{{mode === 'power'}}">
+            <view class="field-grid">
+                <view class="field-card">
+                    <text class="field-label">主机常用负荷率（%）</text>
+                    <input class="field-input" type="number" placeholder="80" value="{{form.mainLoadPct}}" data-field="mainLoadPct" bindinput="handleInput" />
+                    <text class="field-error" wx:if="{{errors.mainLoadPct}}">{{errors.mainLoadPct}}</text>
+                </view>
+                <view class="field-card">
+                    <text class="field-label">辅机负荷率（%）</text>
+                    <input class="field-input" type="number" placeholder="30" value="{{form.auxLoadPct}}" data-field="auxLoadPct" bindinput="handleInput" />
+                    <text class="field-error" wx:if="{{errors.auxLoadPct}}">{{errors.auxLoadPct}}</text>
+                </view>
+                <view class="field-card">
+                    <text class="field-label">服务航速（节）</text>
+                    <input class="field-input" type="number" placeholder="13.5" value="{{form.speedKn}}" data-field="speedKn" bindinput="handleInput" />
+                    <text class="field-error" wx:if="{{errors.speedKn}}">{{errors.speedKn}}</text>
+                </view>
+                <view class="field-card">
+                    <text class="field-label">港口 / 锚泊天数（天/年）</text>
+                    <input class="field-input" type="number" placeholder="4" value="{{form.portDays}}" data-field="portDays" bindinput="handleInput" />
+                </view>
+                <view class="field-card">
+                    <text class="field-label">主机比油耗 SFOC（g/kWh）</text>
+                    <input class="field-input" type="number" placeholder="175" value="{{form.mainSfoc}}" data-field="mainSfoc" bindinput="handleInput" />
+                </view>
+                <view class="field-card">
+                    <text class="field-label">辅机比油耗 SFOC（g/kWh）</text>
+                    <input class="field-input" type="number" placeholder="205" value="{{form.auxSfoc}}" data-field="auxSfoc" bindinput="handleInput" />
+                </view>
+            </view>
+        </view>
+
+        <view class="divider"></view>
+        <text class="section-title">4. 预测假设</text>
+        <view class="field-card">
+            <text class="field-label">预计每年碳强度改善率（%）</text>
+            <input class="field-input" type="number" placeholder="0 表示保持当前水平" value="{{form.improvePct}}" data-field="improvePct" bindinput="handleInput" />
+            <text class="hint">用于预测未来实达 CII；要求 CII 按 IMO 折减系数逐年收紧。</text>
+        </view>
+
+        <button class="submit-button" bindtap="handleSubmit" loading="{{submitting}}" disabled="{{submitting}}">计算 CII 并生成图表</button>
+        <button class="secondary-button" bindtap="goHistory">本机记录（{{historyCount}}）</button>
+    </view>
+
+    <text class="footer">估算口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级 · MEPC.364(79) 燃油 CF。结果仅供内部预研，非船级社正式评级。</text>
+</view>

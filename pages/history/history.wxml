@@ -1,0 +1,28 @@
+<view class="page">
+    <view class="hero">
+        <text class="eyebrow">LOCAL HISTORY</text>
+        <text class="title">{{title}}</text>
+        <text class="subtitle">记录仅保存在本机，不会上传</text>
+    </view>
+
+    <view class="empty-card" wx:if="{{empty}}">
+        <text class="empty-title">暂无计算记录</text>
+        <text class="muted">完成一次 CII 计算后，记录会自动出现在这里。</text>
+    </view>
+
+    <view class="record-card" wx:for="{{records}}" wx:key="id">
+        <view class="record-main" data-id="{{item.id}}" bindtap="openRecord">
+            <view class="record-head">
+                <text class="record-time">{{item.time}}</text>
+                <text class="badge {{item.ratingClass}}">{{item.rating}}</text>
+            </view>
+            <text class="record-ship">{{item.ship}}</text>
+            <view class="record-numbers">
+                <text>{{item.mode}}</text>
+                <text>{{item.base}}</text>
+                <text>{{item.future}}</text>
+            </view>
+        </view>
+        <text class="delete-button" data-id="{{item.id}}" bindtap="deleteRecord">删除</text>
+    </view>
+</view>

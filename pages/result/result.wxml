@@ -1,0 +1,103 @@
+<view class="page">
+    <view wx:if="{{!ready}}">
+        <view class="empty-card">
+            <text class="empty-title">暂无结果</text>
+            <text class="muted">{{note}}</text>
+            <button class="primary-button" bindtap="goBack">返回输入页</button>
+        </view>
+    </view>
+
+    <view wx:if="{{ready}}">
+        <view class="hero">
+            <text class="eyebrow">CII ESTIMATE</text>
+            <text class="title">{{title}}</text>
+            <text class="subtitle">{{shipLabel}} · {{capacityLabel}} {{capacityText}} · {{modeLabel}}</text>
+        </view>
+
+        <view class="summary-card">
+            <view class="summary-main">
+                <text class="summary-label">{{baseYear}} 年实达 CII</text>
+                <view class="summary-line">
+                    <text class="summary-value">{{attainedText}}</text>
+                    <text class="summary-unit">gCO₂/({{capacityLabel}}·nm)</text>
+                </view>
+                <view class="badge-row">
+                    <text class="badge {{ratingBaseClass}}">{{ratingBase}}</text>
+                    <text class="muted">较要求值 {{ratioBaseText}}</text>
+                </view>
+            </view>
+            <view class="summary-side">
+                <text class="side-label">要求 CII（{{baseYear}}）</text>
+                <text class="side-value">{{requiredBaseText}}</text>
+                <text class="side-label">参考线 CIIref</text>
+                <text class="side-value">{{referenceText}}</text>
+            </view>
+        </view>
+
+        <view class="future-card">
+            <text class="section-title">2030 年预测</text>
+            <view class="future-grid">
+                <view class="future-item">
+                    <text class="future-label">预测实达 CII</text>
+                    <text class="future-value">{{attained2030Text}}</text>
+                </view>
+                <view class="future-item">
+                    <text class="future-label">要求 CII</text>
+                    <text class="future-value">{{required2030Text}}</text>
+                </view>
+                <view class="future-item">
+                    <text class="future-label">预测评级</text>
+                    <view class="badge-row">
+                        <text class="badge {{rating2030Class}}">{{rating2030}}</text>
+                        <text class="muted">{{gap2030Text}}</text>
+                    </view>
+                </view>
+            </view>
+        </view>
+
+        <view class="chart-card">
+            <text class="section-title">年度趋势图</text>
+            <canvas canvas-id="ciiChart" id="ciiChart" class="cii-chart"></canvas>
+            <text class="chart-error" wx:if="{{chartError}}">{{chartError}}</text>
+            <view class="legend">
+                <view class="legend-item"><view class="legend-line legend-blue"></view><text>实达 CII（预测）</text></view>
+                <view class="legend-item"><view class="legend-line legend-orange"></view><text>要求 CII</text></view>
+                <view class="legend-item"><view class="legend-line legend-red"></view><text>C/D 边界</text></view>
+            </view>
+        </view>
+
+        <view class="table-card">
+            <text class="section-title">逐年估算明细</text>
+            <view class="table-head">
+                <text class="col-year">年份</text>
+                <text class="col-num">实达</text>
+                <text class="col-num">要求</text>
+                <text class="col-num">差异</text>
+                <text class="col-rating">评级</text>
+            </view>
+            <view class="table-row" wx:for="{{tableRows}}" wx:key="year">
+                <text class="col-year">{{item.year}}</text>
+                <text class="col-num">{{item.attained}}</text>
+                <text class="col-num">{{item.required}}</text>
+                <text class="col-num">{{item.ratio}}</text>
+                <text class="col-rating badge {{item.ratingClass}}">{{item.rating}}</text>
+            </view>
+        </view>
+
+        <view class="detail-card">
+            <text class="section-title">计算输入与中间量</text>
+            <view class="detail-row"><text>年航行海里</text><text>{{distanceText}} nm</text></view>
+            <view class="detail-row"><text>主机燃油</text><text>{{mainFuelTText}} t（{{mainFuelLabel}}）</text></view>
+            <view class="detail-row"><text>辅机燃油</text><text>{{auxFuelTText}} t（{{auxFuelLabel}}）</text></view>
+            <view class="detail-row"><text>年度 CO₂ 排放</text><text>{{co2Text}} t</text></view>
+            <view class="detail-row" wx:if="{{sailingHoursText !== '0'}}"><text>航行小时</text><text>{{sailingHoursText}} h</text></view>
+            <view class="detail-row"><text>年度改善率假设</text><text>{{improveText}}%</text></view>
+        </view>
+
+        <text class="footer">{{note}}</text>
+        <view class="actions">
+            <button class="primary-button" bindtap="goBack">返回修改</button>
+            <button class="secondary-button" bindtap="goHistory">本机记录</button>
+        </view>
+    </view>
+</view>
