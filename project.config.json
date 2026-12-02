@@ -19,5 +19,6 @@
   "compileType": "miniprogram",
   "appid": "touristappid",
   "projectname": "cii-predictor",
-  "miniprogramRoot": "./"
+  "miniprogramRoot": "./",
+  "miniprogramNpmDistDir": "./"
 }

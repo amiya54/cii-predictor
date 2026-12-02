@@ -97,7 +97,7 @@
         <text class="footer">{{note}}</text>
         <view class="actions">
             <button class="primary-button" bindtap="goBack">返回修改</button>
-            <button class="secondary-button" bindtap="goHistory">本机记录</button>
+            <button class="secondary-button" bindtap="goHistory">云端记录</button>
         </view>
     </view>
 </view>

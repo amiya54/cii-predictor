@@ -1,5 +1,6 @@
 var cii = require('../../utils/cii.js');
 var history = require('../../utils/history.js');
+var cloud = require('../../utils/cloud.js').cloud;
 
 var YEARS = ['2023', '2024', '2025', '2026', '2027', '2028', '2029', '2030'];
 
@@ -7,6 +8,9 @@ Page({
     data: {
         title: 'CII 碳强度预测',
         subtitle: '燃油消耗 / 功率航速双模式 · 预测至 2030 年',
+        authState: 'checking',
+        authError: '',
+        user: null,
         shipTypes: cii.SHIP_TYPES,
         shipTypeIndex: 0,
         shipTypeLabel: cii.SHIP_TYPES[0].label,
@@ -42,16 +46,64 @@ Page({
     },
 
     onLoad: function () {
-        this.refreshHistoryCount();
+        this.restore();
     },
 
     onShow: function () {
-        this.refreshHistoryCount();
+        if (this.data.authState === 'signed-in') {
+            this.refreshHistoryCount();
+        }
     },
 
-    refreshHistoryCount: function () {
-        var result = history.list();
-        this.setData({ historyCount: result.data.length });
+    async restore() {
+        this.setData({ authState: 'checking', authError: '' });
+        var app = getApp();
+        try {
+            var result = await app.ensureSession();
+            if (result.error || !result.data) {
+                app.resetSession();
+                this.setData({ authState: 'signed-out', user: null, historyCount: 0 });
+                return;
+            }
+            var user = result.data.user || {};
+            this.setData({
+                authState: 'signed-in',
+                user: { name: user.name || '已登录用户' },
+            });
+            await this.refreshHistoryCount();
+        } catch (error) {
+            app.resetSession();
+            this.setData({
+                authState: 'signed-out',
+                user: null,
+                historyCount: 0,
+                authError: '登录状态检查失败，请重试登录'
+            });
+        }
+    },
+
+    async onSignedIn() {
+        getApp().resetSession();
+        await this.restore();
+    },
+
+    async onSignOut() {
+        try {
+            await cloud.auth.signOut();
+        } catch (error) {
+            // 本地会话状态仍需重置，避免界面停留在已登录。
+        }
+        getApp().resetSession();
+        await this.restore();
+    },
+
+    async refreshHistoryCount() {
+        var result = await history.list();
+        if (result.error) {
+            this.setData({ historyCount: 0 });
+            return;
+        }
+        this.setData({ historyCount: (result.data || []).length });
     },
 
     handleInput: function (event) {
@@ -145,7 +197,7 @@ Page({
         };
     },
 
-    handleSubmit: function () {
+    async handleSubmit() {
         if (this.data.submitting) return;
         var validation = this.validate();
         if (!validation.valid) {
@@ -184,6 +236,7 @@ Page({
         this.setData({ formError: '', submitting: true });
         var record = {
             mode: result.mode,
+            shipType: input.shipType,
             shipLabel: result.shipLabel,
             capacityLabel: result.capacityLabel,
             capacity: result.capacity,
@@ -196,18 +249,22 @@ Page({
             rating2030: result.rating2030,
             input: input
         };
-        var saved = history.add(record);
+
+        var saved = { error: null };
+        try {
+            saved = await history.add(record);
+        } catch (error) {
+            saved = { error: { message: '网络异常' } };
+        }
+
         var app = getApp();
         app.globalData.ciiResult = result;
         app.globalData.ciiRecord = record;
-
         this.setData({ submitting: false });
-        wx.navigateTo({
-            url: '/pages/result/result',
-            fail: function () {
-                wx.showToast({ title: saved.error ? '已计算，本机记录失败' : '已计算', icon: 'none' });
-            }
-        });
+        if (saved.error) {
+            wx.showToast({ title: '云端保存失败，结果仍可查看', icon: 'none' });
+        }
+        wx.navigateTo({ url: '/pages/result/result' });
     },
 
     goHistory: function () {

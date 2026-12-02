@@ -1,4 +1,6 @@
 {
-  "navigationBarTitleText": "本机计算记录",
-  "usingComponents": {}
+  "navigationBarTitleText": "云端计算记录",
+  "usingComponents": {
+    "login-panel": "../../components/login-panel/login-panel"
+  }
 }

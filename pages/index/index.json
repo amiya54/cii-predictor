@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "CII 碳强度预测",
-  "usingComponents": {}
+  "usingComponents": {
+    "login-panel": "../../components/login-panel/login-panel"
+  }
 }
