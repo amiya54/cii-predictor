@@ -265,6 +265,65 @@
     h1 { font-size: 25px; }
     .card { padding: 18px; }
   }
+
+  /* ===== 多方案对比：评级带图与逐年表 ===== */
+  .cmp-controls {
+    display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 10px;
+    align-items: end; margin-bottom: 12px;
+  }
+  .cmp-scenarios {
+    border: 1px solid #dbe4ee; border-radius: 12px; overflow: hidden;
+    background: #fbfdff; margin-bottom: 14px;
+  }
+  .cmp-scenarios-head, .scenario-row {
+    display: grid; grid-template-columns: 16px minmax(110px, 1fr) 160px 72px;
+    gap: 10px; align-items: center; padding: 8px 12px;
+  }
+  .cmp-scenarios-head {
+    background: #eef4fb; color: #64748b; font-size: 11px; font-weight: 700;
+    letter-spacing: .4px; border-bottom: 1px solid #dbe4ee;
+  }
+  .scenario-row { border-bottom: 1px dashed #e2e8f0; }
+  .scenario-row:last-child { border-bottom: none; }
+  .scenario-row .dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.8); box-shadow: 0 1px 4px rgba(0,0,0,.25);
+  }
+  .scenario-row input {
+    width: 100%; padding: 7px 9px; border: 1px solid #cfd9e4; border-radius: 7px;
+    font-size: 13px; color: var(--ink); background: #fff; outline: none;
+  }
+  .scenario-row input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(23,105,224,.12); }
+  .scenario-row .att { display: flex; align-items: center; gap: 6px; }
+  .scenario-row .att span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .scenario-row .btn-danger { justify-self: end; }
+  .table-scroll { overflow-x: auto; margin-top: 6px; }
+  .cmp-table { width: 100%; border-collapse: collapse; border: 2px solid #334155; font-size: 12.5px; }
+  .cmp-table th, .cmp-table td { border: 1px solid #94a3b8; padding: 7px 5px; text-align: center; white-space: nowrap; }
+  .cmp-table thead th { background: #1e3a5f; color: #fff; font-weight: 700; }
+  .cmp-table thead th:first-child { min-width: 112px; }
+  .cmp-table th.rowhead { background: #f1f5f9; color: var(--navy); font-weight: 700; text-align: left; }
+  .cmp-table td.metric { text-align: left; background: #f8fafc; color: #475569; font-weight: 600; }
+  .cmp-table td.rate { font-weight: 800; color: #172b4d; }
+  .cmp-table td.lastcol { box-shadow: inset 0 0 0 2px rgba(224,165,36,.6); }
+  .rate-A { background: #2f855a !important; color: #fff !important; }
+  .rate-B { background: #8de0e8 !important; color: #123c69 !important; }
+  .rate-C { background: #f2dd3b !important; color: #5c4600 !important; }
+  .rate-D { background: #ee9a55 !important; color: #5b2600 !important; }
+  .rate-E { background: #b52b2b !important; color: #fff !important; }
+  .cmp-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 11.5px; color: #475569; margin-top: 10px; }
+  .cmp-legend .swatch { display: inline-block; width: 13px; height: 12px; border: 1px solid rgba(15,23,42,.2); vertical-align: -2px; margin-right: 5px; }
+  .cmp-legend .line { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: 3px; margin-right: 5px; }
+  .cmp-output { display: none; }
+  .cmp-output.show { display: block; }
+  @media (max-width: 720px) {
+    .cmp-controls { grid-template-columns: 1fr 1fr; }
+    .cmp-scenarios-head, .scenario-row { grid-template-columns: 14px 1fr 130px 56px; gap: 6px; padding: 7px 8px; }
+  }
+  @media (max-width: 480px) {
+    .cmp-scenarios-head, .scenario-row { grid-template-columns: 12px 1fr 110px 48px; }
+    .scenario-row .att span { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -441,6 +500,61 @@
       <tbody id="tableBody"></tbody>
     </table>
     <div class="note" id="resultNote"></div>
+  </section>
+
+  <section class="card" id="compareCard">
+    <div class="section-title">多方案对比 · CII 评级带图与逐年表</div>
+    <span class="hint">同一条船、同一参考线下对比不同燃料 / 减排方案；把上面算出的结果加入对比，或直接填写实达 CII。</span>
+
+    <div class="cmp-controls" style="margin-top:14px">
+      <div class="field">
+        <label for="cmpShipType">对比船型</label>
+        <select id="cmpShipType"></select>
+      </div>
+      <div class="field">
+        <label for="cmpCapacity" id="cmpCapacityLabel">载重吨 DWT</label>
+        <input id="cmpCapacity" type="number" value="97552" placeholder="例如 97552">
+      </div>
+      <button class="btn-secondary" id="cmpUseForm">取用上方船舶</button>
+      <button class="btn-secondary" id="cmpLoadDemo">载入图中示例</button>
+    </div>
+
+    <div class="cmp-scenarios">
+      <div class="cmp-scenarios-head">
+        <span></span><span>方案名称</span><span>实达 CII（基准年）</span><span>操作</span>
+      </div>
+      <div id="cmpScenarios"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-secondary" id="cmpAddBtn">＋ 添加方案</button>
+      <button class="btn-secondary" id="cmpFromResult">加入当前计算结果</button>
+      <button class="btn-primary" id="cmpRunBtn">生成对比图与表</button>
+    </div>
+
+    <div class="cmp-output" id="cmpOutput">
+      <div class="note" id="cmpSummary"></div>
+      <div class="chart-wrap">
+        <canvas id="cmpChart"></canvas>
+        <div class="cmp-legend">
+          <span><i class="swatch" style="background:#2f855a"></i>A</span>
+          <span><i class="swatch" style="background:#8de0e8"></i>B</span>
+          <span><i class="swatch" style="background:#f2dd3b"></i>C</span>
+          <span><i class="swatch" style="background:#ee9a55"></i>D</span>
+          <span><i class="swatch" style="background:#b52b2b"></i>E</span>
+          <span style="color:#94a3b8">|</span>
+          <span id="cmpLegend"></span>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:6px">
+        <button class="btn-secondary" id="cmpCopyBtn">复制表格（粘贴到 Excel）</button>
+        <button class="btn-secondary" id="cmpCsvBtn">下载表格 CSV</button>
+        <button class="btn-secondary" id="cmpPngBtn">下载图表 PNG</button>
+      </div>
+      <div class="section-title" style="margin-top:18px">逐年评级表（CIIRef = 当年要求 CII）</div>
+      <div class="table-scroll"><table class="cmp-table" id="cmpTable"></table></div>
+      <div class="note">评级按 MEPC.354(78) 船型边界判定；方案实达 CII 为填入值，不随年份自动改善。若需逐年改善，请在上方按预测模式算好后再加入对比。</div>
+    </div>
   </section>
 
   <section class="card">
@@ -969,14 +1083,409 @@ function bindEvents() {
   });
   var resizeTimer = null;
   window.addEventListener('resize', function () {
-    if (!currentResult) return;
+    if (!currentResult && !cmpResult) return;
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () { drawChart(currentResult); }, 120);
+    resizeTimer = setTimeout(function () {
+      if (currentResult) drawChart(currentResult);
+      if (cmpResult) drawCmpChart();
+    }, 120);
   });
 }
+/* ===== 多方案对比：评级带图 + 逐年表 ===== */
+var CMP_STORE_KEY = 'cii_web_compare_v1';
+var CMP_COLORS = ['#123c69', '#b91c1c', '#0e9aa7', '#7c3aed', '#d97706', '#2f855a', '#be123c', '#0f766e', '#334155', '#a16207'];
+var cmpScenarios = [];
+var cmpResult = null;
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function demoScenarios() {
+  return [
+    { name: '原船-LNG', attained: 5.48 },
+    { name: '原船-燃油', attained: 8.01 },
+    { name: 'LNG-60%', attained: 2.19 },
+    { name: '燃油-60%', attained: 3.20 },
+    { name: 'LNG-30%', attained: 3.84 },
+    { name: '燃油-30%', attained: 5.61 }
+  ];
+}
+function cmpSave() {
+  try {
+    localStorage.setItem(CMP_STORE_KEY, JSON.stringify({
+      type: $('cmpShipType') ? $('cmpShipType').value : 'lng',
+      capacity: $('cmpCapacity') ? $('cmpCapacity').value : '97552',
+      scenarios: cmpScenarios
+    }));
+  } catch (e) { /* 本地存储不可用时仅影响留档 */ }
+}
+function cmpLoad() {
+  try {
+    var raw = localStorage.getItem(CMP_STORE_KEY);
+    var obj = raw ? JSON.parse(raw) : null;
+    return obj && Array.isArray(obj.scenarios) ? obj : null;
+  } catch (e) { return null; }
+}
+function renderScenarioRows() {
+  var html = '';
+  cmpScenarios.forEach(function (s, i) {
+    var color = CMP_COLORS[i % CMP_COLORS.length];
+    html += '<div class="scenario-row" data-i="' + i + '">' +
+      '<span class="dot" style="background:' + color + '"></span>' +
+      '<input class="cmp-name" type="text" value="' + esc(s.name) + '" placeholder="方案名称">' +
+      '<span class="att"><input class="cmp-att" type="number" step="0.01" min="0" value="' +
+      (s.attained === '' || s.attained == null ? '' : Number(s.attained)) + '" placeholder="实达 CII"><span>g CO₂/t·nm</span></span>' +
+      '<button class="btn-danger" data-act="del" title="删除该方案">删除</button>' +
+      '</div>';
+  });
+  $('cmpScenarios').innerHTML = html;
+}
+function cmpSyncFromInputs() {
+  var rows = $('cmpScenarios').querySelectorAll('.scenario-row');
+  for (var i = 0; i < rows.length && i < cmpScenarios.length; i++) {
+    cmpScenarios[i].name = rows[i].querySelector('.cmp-name').value;
+    var raw = rows[i].querySelector('.cmp-att').value;
+    cmpScenarios[i].attained = raw === '' ? '' : parseFloat(raw);
+  }
+}
+function updateCmpCapacityLabel() {
+  var ship = getShipType($('cmpShipType').value);
+  $('cmpCapacityLabel').textContent = ship.cap === 'GT' ? '总吨 GT' : '载重吨 DWT';
+}
+function computeCompare(quiet) {
+  cmpSyncFromInputs();
+  var type = $('cmpShipType').value;
+  var capacity = parseFloat($('cmpCapacity').value);
+  if (!(capacity > 0)) {
+    if (!quiet) showError('对比船舶的载重吨 / 总吨必须大于 0');
+    return;
+  }
+  var active = [];
+  cmpScenarios.forEach(function (s) {
+    if (s.name && typeof s.attained === 'number' && isFinite(s.attained) && s.attained > 0) active.push(s);
+  });
+  if (!active.length) {
+    if (!quiet) showError('请至少填写一个方案的名称和大于 0 的实达 CII');
+    return;
+  }
+  if (!quiet) showError('');
+  var ref = referenceCII(type, capacity);
+  var boundary = boundaryVector(type, capacity);
+  var years = [];
+  for (var y = 2023; y <= 2030; y++) {
+    var req = requiredCII(ref, y);
+    years.push({
+      year: y, req: req,
+      b: [req * boundary[0], req * boundary[1], req * boundary[2], req * boundary[3]]
+    });
+  }
+  var rows = active.map(function (s, i) {
+    return {
+      name: s.name,
+      attained: s.attained,
+      color: CMP_COLORS[i % CMP_COLORS.length],
+      cells: years.map(function (yr) {
+        return {
+          year: yr.year, attained: s.attained, req: yr.req,
+          rating: ratingOf(s.attained / yr.req, type, capacity)
+        };
+      })
+    };
+  });
+  cmpResult = { type: type, capacity: capacity, ref: ref, years: years, rows: rows };
+  cmpSave();
+  var ship = getShipType(type);
+  $('cmpSummary').textContent = '船型：' + ship.label + ' · ' + ship.cap + ' ' + fixed(capacity, 0) +
+    ' · 参考线 ' + fixed(ref, 3) + ' · ' + rows.length + ' 个方案 · 2023—2030 年';
+  $('cmpLegend').innerHTML = rows.map(function (r) {
+    return '<span><i class="line" style="border-color:' + r.color + '"></i>' + esc(r.name) + '</span>';
+  }).join('');
+  renderCmpTable();
+  drawCmpChart();
+  $('cmpOutput').className = 'cmp-output show';
+}
+function renderCmpTable() {
+  if (!cmpResult) return;
+  var html = '<thead><tr><th>方案</th><th>指标</th>';
+  cmpResult.years.forEach(function (yr) { html += '<th>' + yr.year + '</th>'; });
+  html += '</tr></thead><tbody>';
+  cmpResult.rows.forEach(function (r) {
+    html += '<tr><th class="rowhead" rowspan="3">' + esc(r.name) + '</th><td class="metric">评级</td>';
+    r.cells.forEach(function (c, i) {
+      html += '<td class="rate rate-' + c.rating + (i === r.cells.length - 1 ? ' lastcol' : '') + '">' + c.rating + '</td>';
+    });
+    html += '</tr><tr><td class="metric">Attained CII</td>';
+    r.cells.forEach(function (c, i) {
+      html += '<td' + (i === r.cells.length - 1 ? ' class="lastcol"' : '') + '>' + fixed(c.attained, 2) + '</td>';
+    });
+    html += '</tr><tr><td class="metric">CIIRef</td>';
+    r.cells.forEach(function (c, i) {
+      html += '<td' + (i === r.cells.length - 1 ? ' class="lastcol"' : '') + '>' + fixed(c.req, 2) + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  $('cmpTable').innerHTML = html;
+}
+function drawCmpChart() {
+  if (!cmpResult) return;
+  var canvas = $('cmpChart');
+  var cssW = canvas.clientWidth || 900;
+  var cssH = 420;
+  var dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  canvas.style.height = cssH + 'px';
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  var left = 52, right = 96, top = 18, bottom = 42;
+  var plotW = cssW - left - right;
+  var plotH = cssH - top - bottom;
+  var years = cmpResult.years;
+  var all = [];
+  cmpResult.rows.forEach(function (r) { all.push(r.attained); });
+  years.forEach(function (yr) { all.push(yr.b[0], yr.b[3]); });
+  var yMin = Math.max(0, Math.floor(Math.min.apply(null, all) * 0.82));
+  var yMax = Math.ceil(Math.max.apply(null, all) * 1.02);
+  if (yMax - yMin < 1) yMax = yMin + 1;
+  var span = yMax - yMin;
+  function xAt(i) { return left + plotW * i / Math.max(1, years.length - 1); }
+  function yAt(v) { return top + plotH * (1 - (v - yMin) / span); }
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(left, top, plotW, plotH); ctx.clip();
+  var bandColors = ['#2f855a', '#8de0e8', '#f2dd3b', '#ee9a55', '#b52b2b'];
+  for (var k = 0; k < 5; k++) {
+    ctx.beginPath();
+    years.forEach(function (yr, i) {
+      var hi = k === 4 ? yMax : yr.b[k];
+      if (i === 0) ctx.moveTo(xAt(i), yAt(hi)); else ctx.lineTo(xAt(i), yAt(hi));
+    });
+    for (var j = years.length - 1; j >= 0; j--) {
+      var lo = k === 0 ? 0 : years[j].b[k - 1];
+      ctx.lineTo(xAt(j), yAt(lo));
+    }
+    ctx.closePath();
+    ctx.fillStyle = bandColors[k];
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,.42)';
+  ctx.lineWidth = 1;
+  for (var g = 0; g <= 5; g++) {
+    var gy = top + plotH * g / 5;
+    ctx.beginPath(); ctx.moveTo(left, gy); ctx.lineTo(left + plotW, gy); ctx.stroke();
+  }
+  cmpResult.rows.forEach(function (r) {
+    ctx.beginPath();
+    r.cells.forEach(function (c, i) {
+      if (i === 0) ctx.moveTo(xAt(i), yAt(c.attained)); else ctx.lineTo(xAt(i), yAt(c.attained));
+    });
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    r.cells.forEach(function (c, i) {
+      ctx.beginPath();
+      ctx.arc(xAt(i), yAt(c.attained), 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = r.color;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+    });
+  });
+  ctx.restore();
+
+  ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#475569';
+  ctx.textAlign = 'right';
+  for (var t = 0; t <= 5; t++) {
+    var ty = top + plotH * t / 5;
+    ctx.fillText(fixed(yMax - span * t / 5, 1), left - 8, ty + 4);
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#334155';
+  years.forEach(function (yr, i) { ctx.fillText(String(yr.year), xAt(i), cssH - 12); });
+  ctx.save();
+  ctx.beginPath(); ctx.rect(left, top, plotW, plotH); ctx.clip();
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'left';
+  var yr0 = years[0];
+  ['A', 'B', 'C', 'D', 'E'].forEach(function (label, k) {
+    var lo = k === 0 ? 0 : yr0.b[k - 1];
+    var hi = k === 4 ? yr0.b[3] + span * 0.08 : yr0.b[k];
+    var ly = yAt((lo + hi) / 2);
+    ctx.fillStyle = (k === 0 || k === 4) ? '#fff' : '#172b4d';
+    ctx.fillText(label, left + 8, ly + 4);
+  });
+  ctx.restore();
+
+  var labelX = xAt(years.length - 1) + 8;
+  var labels = cmpResult.rows.map(function (r) {
+    return { name: r.name, py: yAt(r.cells[r.cells.length - 1].attained), color: r.color };
+  }).sort(function (a, b) { return a.py - b.py; });
+  var prev = -999;
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'left';
+  labels.forEach(function (it) {
+    var ly = Math.max(it.py, prev + 16);
+    ly = Math.min(ly, top + plotH - 4);
+    prev = ly;
+    ctx.fillStyle = 'rgba(255,255,255,.78)';
+    ctx.fillRect(labelX - 2, ly - 11, right - 8, 14);
+    ctx.fillStyle = it.color;
+    ctx.fillText(it.name, labelX, ly);
+  });
+}
+function cmpTableTSV() {
+  if (!cmpResult) return '';
+  var lines = ['方案\t指标\t' + cmpResult.years.map(function (yr) { return yr.year; }).join('\t')];
+  cmpResult.rows.forEach(function (r) {
+    lines.push([r.name, '评级'].concat(r.cells.map(function (c) { return c.rating; })).join('\t'));
+    lines.push(['', 'Attained CII'].concat(r.cells.map(function (c) { return fixed(c.attained, 2); })).join('\t'));
+    lines.push(['', 'CIIRef'].concat(r.cells.map(function (c) { return fixed(c.req, 2); })).join('\t'));
+  });
+  return lines.join('\n');
+}
+function copyText(text, okMsg) {
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); alert(okMsg); }
+    catch (e) { alert('复制失败，请手动选择表格内容。'); }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { alert(okMsg); }, fallback);
+  } else fallback();
+}
+function downloadFile(name, content, mime) {
+  var blob = new Blob([content], { type: mime });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+}
+function csvCell(v) {
+  var s = String(v == null ? '' : v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function initCompare() {
+  SHIP_TYPES.forEach(function (s) {
+    var o = document.createElement('option');
+    o.value = s.key; o.textContent = s.label;
+    $('cmpShipType').appendChild(o);
+  });
+  var saved = cmpLoad();
+  if (saved) {
+    $('cmpShipType').value = saved.type || 'lng';
+    $('cmpCapacity').value = saved.capacity || '97552';
+    cmpScenarios = saved.scenarios;
+  } else {
+    $('cmpShipType').value = 'lng';
+    cmpScenarios = demoScenarios();
+  }
+  updateCmpCapacityLabel();
+
+  $('cmpShipType').addEventListener('change', function () {
+    updateCmpCapacityLabel();
+    if (cmpResult) computeCompare(true);
+  });
+  $('cmpScenarios').addEventListener('input', function (e) {
+    var row = e.target.closest('.scenario-row');
+    if (!row) return;
+    var i = Number(row.getAttribute('data-i'));
+    if (e.target.classList.contains('cmp-name')) cmpScenarios[i].name = e.target.value;
+    if (e.target.classList.contains('cmp-att')) {
+      var raw = e.target.value;
+      cmpScenarios[i].attained = raw === '' ? '' : parseFloat(raw);
+    }
+    cmpSave();
+  });
+  $('cmpScenarios').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act="del"]');
+    if (!btn) return;
+    cmpSyncFromInputs();
+    var i = Number(btn.closest('.scenario-row').getAttribute('data-i'));
+    cmpScenarios.splice(i, 1);
+    renderScenarioRows();
+    if (cmpResult) computeCompare(true);
+  });
+  $('cmpUseForm').addEventListener('click', function () {
+    $('cmpShipType').value = $('shipType').value;
+    $('cmpCapacity').value = $('capacity').value;
+    updateCmpCapacityLabel();
+    if (cmpResult) computeCompare(true);
+  });
+  $('cmpLoadDemo').addEventListener('click', function () {
+    $('cmpShipType').value = 'lng';
+    $('cmpCapacity').value = '97552';
+    updateCmpCapacityLabel();
+    cmpScenarios = demoScenarios();
+    renderScenarioRows();
+    computeCompare();
+  });
+  $('cmpAddBtn').addEventListener('click', function () {
+    cmpSyncFromInputs();
+    cmpScenarios.push({ name: '新方案 ' + (cmpScenarios.length + 1), attained: '' });
+    renderScenarioRows();
+    var rows = $('cmpScenarios').querySelectorAll('.cmp-name');
+    if (rows.length) rows[rows.length - 1].focus();
+  });
+  $('cmpFromResult').addEventListener('click', function () {
+    if (!currentResult) {
+      showError('请先在上方计算一次，再把结果加入对比。');
+      return;
+    }
+    cmpSyncFromInputs();
+    if (currentInput) {
+      $('cmpShipType').value = currentInput.shipType;
+      $('cmpCapacity').value = currentInput.capacity;
+      updateCmpCapacityLabel();
+    }
+    cmpScenarios.push({
+      name: '方案 ' + (cmpScenarios.length + 1) + '（' + (currentResult.mode === 'power' ? '功率航速' : '燃油') + '）',
+      attained: currentResult.attained
+    });
+    renderScenarioRows();
+    computeCompare();
+    $('compareCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('cmpRunBtn').addEventListener('click', function () { computeCompare(); });
+  $('cmpCopyBtn').addEventListener('click', function () {
+    copyText(cmpTableTSV(), '表格已复制，可直接粘贴到 Excel。');
+  });
+  $('cmpCsvBtn').addEventListener('click', function () {
+    var lines = [['方案', '指标'].concat(cmpResult.years.map(function (yr) { return yr.year; })).map(csvCell).join(',')];
+    cmpResult.rows.forEach(function (r) {
+      lines.push([r.name, '评级'].concat(r.cells.map(function (c) { return c.rating; })).map(csvCell).join(','));
+      lines.push(['', 'Attained CII'].concat(r.cells.map(function (c) { return fixed(c.attained, 2); })).map(csvCell).join(','));
+      lines.push(['', 'CIIRef'].concat(r.cells.map(function (c) { return fixed(c.req, 2); })).map(csvCell).join(','));
+    });
+    downloadFile('CII逐年评级表.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  });
+  $('cmpPngBtn').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.href = $('cmpChart').toDataURL('image/png');
+    a.download = 'CII评级带图.png';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  });
+  renderScenarioRows();
+  if (cmpScenarios.length) computeCompare(true);
+}
+
 initSelects();
 bindEvents();
 renderHistory();
+initCompare();
 /* 自检：与小程序相同的 IMO 公开例题 */
 (function selfCheck() {
   var r = calcCII({
