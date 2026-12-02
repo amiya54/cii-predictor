@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CII 碳强度预测</title>
+<style>
+  :root {
+    --blue: #1769e0;
+    --blue-dark: #0f4fa8;
+    --orange: #d97706;
+    --red: #c53030;
+    --green: #2f855a;
+    --ink: #1f2933;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --bg: #f3f6fb;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.6;
+  }
+  .app { max-width: 1040px; margin: 0 auto; padding: 0 20px 64px; }
+  header.hero {
+    margin: 0 -20px 24px;
+    padding: 42px 24px 38px;
+    color: #fff;
+    background: linear-gradient(135deg, #0b3d91 0%, #1769e0 58%, #2b8ce8 100%);
+  }
+  .hero-inner { max-width: 1000px; margin: 0 auto; }
+  .eyebrow { font-size: 12px; letter-spacing: 3px; opacity: .8; text-transform: uppercase; }
+  h1 { margin: 6px 0 6px; font-size: 30px; font-weight: 700; }
+  .subtitle { margin: 0; opacity: .9; font-size: 15px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 6px 22px rgba(23, 105, 224, .06);
+  }
+  .section-title { font-size: 16px; font-weight: 700; margin: 4px 0 14px; color: #0f4fa8; }
+  .divider { height: 1px; background: var(--line); margin: 22px 0 18px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+  .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #374151; }
+  .field input, .field select {
+    width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px;
+    font-size: 14px; color: var(--ink); background: #fff; outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(23,105,224,.12); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; display: block; }
+  .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .mode-option {
+    border: 2px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer;
+    transition: .15s ease; background: #fff;
+  }
+  .mode-option:hover { border-color: #93b9ee; }
+  .mode-option.active { border-color: var(--blue); background: #f0f6ff; }
+  .mode-option strong { display: block; font-size: 15px; }
+  .mode-option span { font-size: 12px; color: var(--muted); }
+  .mode-panel { display: none; }
+  .mode-panel.active { display: block; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 9px; padding: 11px 20px; border: 1px solid transparent;
+    font-weight: 600; font-size: 14px;
+  }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: var(--blue-dark); }
+  .btn-secondary { background: #fff; color: var(--blue); border-color: #b8cff0; }
+  .btn-secondary:hover { background: #f0f6ff; }
+  .btn-danger { background: #fff; color: var(--red); border-color: #e9b8b8; padding: 6px 12px; font-size: 12px; }
+  .error-banner { display: none; background: #fff5f5; border: 1px solid #feb2b2; color: #9b2c2c; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+  .error-banner.show { display: block; }
+  .results { display: none; }
+  .results.show { display: block; }
+  .kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .kpi { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fbfcfe; }
+  .kpi .label { font-size: 12px; color: var(--muted); }
+  .kpi .value { font-size: 27px; font-weight: 700; line-height: 1.25; margin: 4px 0; }
+  .kpi.highlight { border-color: var(--blue); background: #f0f6ff; }
+  .badge { display: inline-block; min-width: 24px; text-align: center; padding: 2px 9px; border-radius: 999px; color: #fff; font-size: 13px; font-weight: 700; }
+  .badge-A { background: #2f855a; } .badge-B { background: #68a34a; }
+  .badge-C { background: #d69e2e; } .badge-D { background: #dd6b20; } .badge-E { background: #c53030; }
+  .meta-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px 18px; font-size: 13px; color: #374151; margin-bottom: 18px; }
+  .meta-grid b { color: var(--ink); }
+  .chart-wrap { width: 100%; margin: 10px 0 18px; }
+  canvas { width: 100%; display: block; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: #f7f9fc; color: #374151; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .history-list { list-style: none; margin: 12px 0 0; padding: 0; }
+  .history-list li { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .history-list .info { font-size: 13px; }
+  .history-list .info strong { display: block; font-size: 14px; }
+  .history-list .ops { display: flex; gap: 8px; }
+  .history-empty { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 26px; line-height: 1.8; }
+  @media (max-width: 720px) {
+    .grid, .grid.three, .kpi-row, .meta-grid { grid-template-columns: 1fr 1fr; }
+    .mode-switch { grid-template-columns: 1fr; }
+    h1 { font-size: 24px; }
+    .card { padding: 18px; }
+  }
+  @media (max-width: 480px) {
+    .grid, .grid.three, .kpi-row, .meta-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="eyebrow">CII ESTIMATOR</div>
+      <h1>CII 碳强度预测</h1>
+      <p class="subtitle">燃油消耗 / 功率航速双模式 · 预测至 2030 年 · 本地即可使用</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <div id="errorBanner" class="error-banner"></div>
+
+    <div class="section-title">1. 船舶基础信息</div>
+    <div class="grid">
+      <div class="field">
+        <label for="shipType">船型</label>
+        <select id="shipType"></select>
+      </div>
+      <div class="field">
+        <label for="capacity" id="capacityLabel">载重吨 DWT</label>
+        <input id="capacity" type="number" value="63500" placeholder="例如 63500">
+      </div>
+      <div class="field">
+        <label for="baseYear">基准年份</label>
+        <select id="baseYear"></select>
+      </div>
+      <div class="field">
+        <label for="distanceNm">年航行海里</label>
+        <input id="distanceNm" type="number" value="55000" placeholder="例如 55000">
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-title">2. 主机 / 辅机功率与燃料类型</div>
+    <div class="grid">
+      <div class="field">
+        <label for="meKw">主机额定功率 MCR（kW）</label>
+        <input id="meKw" type="number" value="24000" placeholder="例如 24000">
+      </div>
+      <div class="field">
+        <label for="auxKw">辅机功率（kW）</label>
+        <input id="auxKw" type="number" value="1500" placeholder="例如 1500">
+      </div>
+      <div class="field">
+        <label for="mainFuel">主机燃料类型</label>
+        <select id="mainFuel"></select>
+      </div>
+      <div class="field">
+        <label for="auxFuel">辅机燃料类型</label>
+        <select id="auxFuel"></select>
+      </div>
+    </div>
+    <span class="hint">燃油模式下功率仅随结果留档；功率航速模式下用于估算油耗。</span>
+
+    <div class="divider"></div>
+    <div class="section-title">3. 选择估算方式</div>
+    <div class="mode-switch">
+      <div class="mode-option active" data-mode="fuel">
+        <strong>按燃油消耗</strong>
+        <span>填写年度油耗，直接算 CII</span>
+      </div>
+      <div class="mode-option" data-mode="power">
+        <strong>按功率 / 航速</strong>
+        <span>由功率与航速估算油耗</span>
+      </div>
+    </div>
+
+    <div class="mode-panel active" id="panel-fuel">
+      <div class="grid">
+        <div class="field">
+          <label for="mainFuelT">主机燃油消耗（吨/年）</label>
+          <input id="mainFuelT" type="number" value="5200" placeholder="例如 5200">
+        </div>
+        <div class="field">
+          <label for="auxFuelT">辅机燃油消耗（吨/年）</label>
+          <input id="auxFuelT" type="number" value="400" placeholder="例如 400">
+        </div>
+      </div>
+    </div>
+
+    <div class="mode-panel" id="panel-power">
+      <div class="grid three">
+        <div class="field">
+          <label for="mainLoadPct">主机常用负荷率（%）</label>
+          <input id="mainLoadPct" type="number" value="80" placeholder="80">
+        </div>
+        <div class="field">
+          <label for="auxLoadPct">辅机负荷率（%）</label>
+          <input id="auxLoadPct" type="number" value="30" placeholder="30">
+        </div>
+        <div class="field">
+          <label for="speedKn">服务航速（节）</label>
+          <input id="speedKn" type="number" value="13.5" placeholder="13.5">
+        </div>
+        <div class="field">
+          <label for="portDays">港口 / 锚泊天数（天/年）</label>
+          <input id="portDays" type="number" value="4" placeholder="4">
+        </div>
+        <div class="field">
+          <label for="mainSfoc">主机比油耗 SFOC（g/kWh）</label>
+          <input id="mainSfoc" type="number" value="175" placeholder="175">
+        </div>
+        <div class="field">
+          <label for="auxSfoc">辅机比油耗 SFOC（g/kWh）</label>
+          <input id="auxSfoc" type="number" value="205" placeholder="205">
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-title">4. 预测假设</div>
+    <div class="field">
+      <label for="improvePct">预计每年碳强度改善率（%）</label>
+      <input id="improvePct" type="number" value="0" placeholder="0 表示保持当前水平">
+      <span class="hint">用于预测未来实达 CII；要求 CII 按 IMO 折减系数逐年收紧。</span>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" id="calcBtn">计算 CII 并生成图表</button>
+      <button class="btn-secondary" id="saveBtn">保存本次结果</button>
+      <button class="btn-secondary" id="clearBtn">恢复示例值</button>
+    </div>
+  </section>
+
+  <section class="card results" id="results">
+    <div class="section-title">估算结果</div>
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="label" id="baseLabel">2026 年实达 CII</div>
+        <div class="value" id="attainedText">-</div>
+        <div>评级 <span class="badge" id="ratingBase">-</span> <span id="ratioBase" style="font-size:12px;color:var(--muted)"></span></div>
+      </div>
+      <div class="kpi">
+        <div class="label">基准年要求 CII</div>
+        <div class="value" id="requiredBaseText">-</div>
+        <div class="label">参考线 <span id="referenceText">-</span></div>
+      </div>
+      <div class="kpi highlight">
+        <div class="label">2030 年预测</div>
+        <div class="value" id="attained2030Text">-</div>
+        <div>评级 <span class="badge" id="rating2030">-</span> <span id="gap2030" style="font-size:12px;color:var(--muted)"></span></div>
+      </div>
+    </div>
+
+    <div class="meta-grid" id="metaGrid"></div>
+
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div class="legend">
+        <span><i style="background:#1769e0"></i>实达 CII</span>
+        <span><i style="background:#d97706"></i>要求 CII</span>
+        <span><i style="background:#c53030"></i>C / D 分界</span>
+      </div>
+    </div>
+
+    <div class="section-title">逐年预测</div>
+    <table>
+      <thead><tr><th>年份</th><th>实达 CII</th><th>要求 CII</th><th>相对要求</th><th>评级</th></tr></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <div class="note" id="resultNote"></div>
+  </section>
+
+  <section class="card">
+    <div class="section-title">本机计算记录</div>
+    <span class="hint">记录只保存在当前浏览器，不上传；换设备或清理浏览器数据后不会保留。</span>
+    <div id="historyEmpty" class="history-empty">暂无记录。计算后点「保存本次结果」即可留档。</div>
+    <ul class="history-list" id="historyList"></ul>
+    <div class="actions" id="clearAllWrap" style="display:none">
+      <button class="btn-danger" id="clearAllBtn">清空全部记录</button>
+    </div>
+  </section>
+
+  <footer>
+    估算口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级 · MEPC.364(79) 燃油 CF。<br>
+    结果仅供内部预研，不等同船级社签发的正式 CII 评级。
+  </footer>
+</div>
+
+<script>
+/* ===== CII 计算内核（与小程序 utils/cii.js 同源） ===== */
+var SHIP_TYPES = [
+  { key: 'bulk', label: '散货船', cap: 'DWT' },
+  { key: 'gas', label: '气体运输船', cap: 'DWT' },
+  { key: 'tanker', label: '液货船 / 油轮', cap: 'DWT' },
+  { key: 'container', label: '集装箱船', cap: 'DWT' },
+  { key: 'general', label: '杂货船', cap: 'DWT' },
+  { key: 'reefer', label: '冷藏货船', cap: 'DWT' },
+  { key: 'combination', label: '兼用船', cap: 'DWT' },
+  { key: 'lng', label: 'LNG 运输船', cap: 'DWT' },
+  { key: 'rovo', label: '滚装货船（车辆运输船）', cap: 'GT' },
+  { key: 'roro', label: '滚装货船', cap: 'GT' },
+  { key: 'ropax', label: '滚装客船', cap: 'GT' },
+  { key: 'ropaxHsc', label: '滚装客船（SOLAS X 高速船）', cap: 'GT' },
+  { key: 'cruise', label: '豪华邮轮', cap: 'GT' }
+];
+var REF_PARAMS = {
+  bulk: [{ min: 0, max: 279000, a: 4745, c: 0.622, capMax: 279000 }],
+  gas: [
+    { min: 0, max: 65000, a: 8104, c: 0.639, capMax: null },
+    { min: 65000, max: Infinity, a: 14405e7, c: 2.071, capMax: null }
+  ],
+  tanker: [{ min: 0, max: Infinity, a: 5247, c: 0.610, capMax: null }],
+  container: [{ min: 0, max: Infinity, a: 1984, c: 0.489, capMax: null }],
+  general: [
+    { min: 0, max: 20000, a: 588, c: 0.3885, capMax: null },
+    { min: 20000, max: Infinity, a: 31948, c: 0.792, capMax: null }
+  ],
+  reefer: [{ min: 0, max: Infinity, a: 4600, c: 0.557, capMax: null }],
+  combination: [{ min: 0, max: Infinity, a: 5119, c: 0.622, capMax: null }],
+  lng: [
+    { min: 0, max: 65000, a: 14779e10, c: 2.673, capMax: 65000 },
+    { min: 65000, max: 100000, a: 14479e10, c: 2.673, capMax: null },
+    { min: 100000, max: Infinity, a: 9.827, c: 0, capMax: null }
+  ],
+  rovo: [
+    { min: 0, max: 30000, a: 330, c: 0.329, capMax: null },
+    { min: 30000, max: Infinity, a: 3627, c: 0.590, capMax: 57700 }
+  ],
+  roro: [{ min: 0, max: Infinity, a: 1967, c: 0.485, capMax: null }],
+  ropax: [{ min: 0, max: Infinity, a: 2023, c: 0.460, capMax: null }],
+  ropaxHsc: [{ min: 0, max: Infinity, a: 4196, c: 0.460, capMax: null }],
+  cruise: [{ min: 0, max: Infinity, a: 930, c: 0.383, capMax: null }]
+};
+var BOUNDARIES = {
+  bulk: [0.86, 0.94, 1.06, 1.18],
+  gas: [0.81, 0.91, 1.12, 1.44],
+  gasSmall: [0.85, 0.95, 1.06, 1.25],
+  tanker: [0.82, 0.93, 1.08, 1.28],
+  container: [0.83, 0.94, 1.07, 1.19],
+  general: [0.83, 0.94, 1.06, 1.19],
+  reefer: [0.78, 0.91, 1.07, 1.20],
+  combination: [0.87, 0.96, 1.06, 1.14],
+  lng: [0.89, 0.98, 1.06, 1.13],
+  lngSmall: [0.78, 0.92, 1.10, 1.37],
+  rovo: [0.86, 0.94, 1.06, 1.16],
+  roro: [0.76, 0.89, 1.08, 1.27],
+  ropax: [0.76, 0.92, 1.14, 1.30],
+  ropaxHsc: [0.76, 0.92, 1.14, 1.30],
+  cruise: [0.87, 0.95, 1.06, 1.16]
+};
+var Z_FACTORS = {
+  2023: 0.05, 2024: 0.07, 2025: 0.09, 2026: 0.11,
+  2027: 0.13625, 2028: 0.1625, 2029: 0.18875, 2030: 0.215
+};
+var FUELS = [
+  { key: 'hfo', label: '重油 HFO / VLSFO', cf: 3.114, sfocMain: 175, sfocAux: 200 },
+  { key: 'lfo', label: '轻油 LFO', cf: 3.151, sfocMain: 185, sfocAux: 205 },
+  { key: 'mgo', label: '柴油 / MGO / MDO', cf: 3.206, sfocMain: 190, sfocAux: 205 },
+  { key: 'lng', label: 'LNG', cf: 2.750, sfocMain: 158, sfocAux: 190 },
+  { key: 'lpgp', label: 'LPG（丙烷）', cf: 3.000, sfocMain: 180, sfocAux: 200 },
+  { key: 'lpgb', label: 'LPG（丁烷）', cf: 3.030, sfocMain: 180, sfocAux: 200 },
+  { key: 'ethane', label: '乙烷', cf: 2.927, sfocMain: 175, sfocAux: 200 },
+  { key: 'methanol', label: '甲醇（天然气制）', cf: 1.375, sfocMain: 210, sfocAux: 225 },
+  { key: 'ethanol', label: '乙醇', cf: 1.913, sfocMain: 210, sfocAux: 225 }
+];
+function getFuel(key) {
+  for (var i = 0; i < FUELS.length; i++) if (FUELS[i].key === key) return FUELS[i];
+  return FUELS[0];
+}
+function getShipType(key) {
+  for (var i = 0; i < SHIP_TYPES.length; i++) if (SHIP_TYPES[i].key === key) return SHIP_TYPES[i];
+  return SHIP_TYPES[0];
+}
+function getRefSegment(typeKey, capacity) {
+  var segments = REF_PARAMS[typeKey] || REF_PARAMS.bulk;
+  for (var i = 0; i < segments.length; i++) {
+    var s = segments[i];
+    if (capacity >= s.min && capacity < s.max) return s;
+  }
+  return segments[segments.length - 1];
+}
+function referenceCII(typeKey, capacity) {
+  var s = getRefSegment(typeKey, capacity);
+  var cap = capacity;
+  if (s.capMax !== null && cap > s.capMax) cap = s.capMax;
+  return s.a * Math.pow(cap, -s.c);
+}
+function boundaryVector(typeKey, capacity) {
+  if (typeKey === 'gas' && capacity < 65000) return BOUNDARIES.gasSmall;
+  if (typeKey === 'lng' && capacity < 100000) return BOUNDARIES.lngSmall;
+  return BOUNDARIES[typeKey] || BOUNDARIES.bulk;
+}
+function requiredCII(ref, year) {
+  var z = Z_FACTORS[year];
+  if (typeof z !== 'number') z = Z_FACTORS[2030];
+  return ref * (1 - z);
+}
+function ratingOf(ratio, typeKey, capacity) {
+  var d = boundaryVector(typeKey, capacity);
+  if (ratio < d[0]) return 'A';
+  if (ratio < d[1]) return 'B';
+  if (ratio < d[2]) return 'C';
+  if (ratio < d[3]) return 'D';
+  return 'E';
+}
+function num(value, fallback) {
+  var n = parseFloat(value);
+  return isNaN(n) ? fallback : n;
+}
+function calcCII(input) {
+  var ship = getShipType(input.shipType);
+  var capacity = num(input.capacity, 0);
+  var distance = num(input.distanceNm, 0);
+  var baseYear = Math.round(num(input.baseYear, 2026));
+  var improvePct = num(input.improvePct, 0);
+  if (capacity <= 0) return { error: ship.cap + ' 必须大于 0' };
+  if (distance <= 0) return { error: '年航行海里必须大于 0' };
+  if (baseYear < 2023 || baseYear > 2030) return { error: '基准年份需在 2023—2030 之间' };
+  var mainFuel = getFuel(input.mainFuel);
+  var auxFuel = getFuel(input.auxFuel);
+  var mainFuelT = 0, auxFuelT = 0, sailingHours = 0, portHours = 0;
+  if (input.mode === 'fuel') {
+    mainFuelT = num(input.mainFuelT, 0);
+    auxFuelT = num(input.auxFuelT, 0);
+    if (mainFuelT < 0 || auxFuelT < 0) return { error: '燃油消耗量不能为负' };
+    if (mainFuelT + auxFuelT <= 0) return { error: '请至少填写一项年度燃油消耗量' };
+  } else {
+    var meKw = num(input.meKw, 0);
+    var mainLoadPct = num(input.mainLoadPct, 80);
+    var auxKw = num(input.auxKw, 0);
+    var auxLoadPct = num(input.auxLoadPct, 30);
+    var speedKn = num(input.speedKn, 0);
+    portHours = num(input.portDays, 0) * 24;
+    if (meKw <= 0) return { error: '主机额定功率必须大于 0' };
+    if (auxKw < 0) return { error: '辅机功率不能为负' };
+    if (speedKn <= 0) return { error: '服务航速必须大于 0' };
+    if (mainLoadPct < 0 || mainLoadPct > 100 || auxLoadPct < 0 || auxLoadPct > 100) {
+      return { error: '负荷率需在 0—100% 之间' };
+    }
+    var mainSfoc = num(input.mainSfoc, mainFuel.sfocMain);
+    var auxSfoc = num(input.auxSfoc, auxFuel.sfocAux);
+    if (mainSfoc <= 0 || auxSfoc <= 0) return { error: '比油耗 SFOC 必须大于 0' };
+    sailingHours = distance / speedKn;
+    mainFuelT = meKw * (mainLoadPct / 100) * sailingHours * mainSfoc / 1e6;
+    auxFuelT = auxKw * (auxLoadPct / 100) * (sailingHours + portHours) * auxSfoc / 1e6;
+    if (mainFuelT + auxFuelT <= 0) return { error: '按功率航速估算的燃油量为 0，请检查负荷率' };
+  }
+  var co2T = mainFuelT * mainFuel.cf + auxFuelT * auxFuel.cf;
+  var attained = co2T * 1e6 / (capacity * distance);
+  var ref = referenceCII(input.shipType, capacity);
+  var requiredBase = requiredCII(ref, baseYear);
+  var boundary = boundaryVector(input.shipType, capacity);
+  var rows = [];
+  for (var year = baseYear; year <= 2030; year++) {
+    var attainedY = attained * Math.pow(1 - improvePct / 100, year - baseYear);
+    var requiredY = requiredCII(ref, year);
+    var ratio = attainedY / requiredY;
+    rows.push({
+      year: year, attained: attainedY, required: requiredY,
+      boundaryA: requiredY * boundary[0], boundaryC: requiredY * boundary[2], boundaryE: requiredY * boundary[3],
+      ratio: ratio, rating: ratingOf(ratio, input.shipType, capacity)
+    });
+  }
+  var last = rows[rows.length - 1];
+  return {
+    error: null, shipLabel: ship.label, capacityLabel: ship.cap, capacity: capacity,
+    mode: input.mode === 'power' ? 'power' : 'fuel', baseYear: baseYear, distanceNm: distance,
+    mainFuelLabel: mainFuel.label, auxFuelLabel: auxFuel.label,
+    mainFuelT: mainFuelT, auxFuelT: auxFuelT, co2T: co2T, sailingHours: sailingHours, portHours: portHours,
+    reference: ref, attained: attained, requiredBase: requiredBase, ratingBase: rows[0].rating,
+    attained2030: last.attained, required2030: last.required, rating2030: last.rating,
+    boundary: boundary, rows: rows, improvePct: improvePct
+  };
+}
+
+/* ===== 页面逻辑 ===== */
+var $ = function (id) { return document.getElementById(id); };
+var STORE_KEY = 'cii_web_records_v1';
+var currentResult = null;
+var currentInput = null;
+var mode = 'fuel';
+
+function fixed(v, d) {
+  var n = Number(v);
+  if (isNaN(n)) return '-';
+  return n.toFixed(d === undefined ? 2 : d);
+}
+function badgeHtml(rating) {
+  return '<span class="badge badge-' + rating + '">' + rating + '</span>';
+}
+function showError(msg) {
+  var box = $('errorBanner');
+  box.textContent = msg || '';
+  box.className = msg ? 'error-banner show' : 'error-banner';
+}
+function initSelects() {
+  var shipSel = $('shipType');
+  SHIP_TYPES.forEach(function (s) {
+    var o = document.createElement('option');
+    o.value = s.key; o.textContent = s.label;
+    shipSel.appendChild(o);
+  });
+  shipSel.value = 'bulk';
+  var yearSel = $('baseYear');
+  for (var y = 2023; y <= 2030; y++) {
+    var o2 = document.createElement('option');
+    o2.value = String(y); o2.textContent = y + ' 年';
+    yearSel.appendChild(o2);
+  }
+  yearSel.value = '2026';
+  ['mainFuel', 'auxFuel'].forEach(function (id, idx) {
+    var sel = $(id);
+    FUELS.forEach(function (f) {
+      var o = document.createElement('option');
+      o.value = f.key; o.textContent = f.label;
+      sel.appendChild(o);
+    });
+    sel.value = idx === 0 ? 'hfo' : 'mgo';
+  });
+  updateCapacityLabel();
+}
+function updateCapacityLabel() {
+  var ship = getShipType($('shipType').value);
+  $('capacityLabel').textContent = ship.cap === 'GT' ? '总吨 GT' : '载重吨 DWT';
+}
+function setMode(next) {
+  mode = next;
+  document.querySelectorAll('.mode-option').forEach(function (el) {
+    el.className = 'mode-option' + (el.getAttribute('data-mode') === mode ? ' active' : '');
+  });
+  $('panel-fuel').className = 'mode-panel' + (mode === 'fuel' ? ' active' : '');
+  $('panel-power').className = 'mode-panel' + (mode === 'power' ? ' active' : '');
+}
+function collectInput() {
+  return {
+    mode: mode,
+    shipType: $('shipType').value,
+    capacity: $('capacity').value,
+    baseYear: $('baseYear').value,
+    distanceNm: $('distanceNm').value,
+    meKw: $('meKw').value,
+    auxKw: $('auxKw').value,
+    mainFuel: $('mainFuel').value,
+    auxFuel: $('auxFuel').value,
+    mainFuelT: $('mainFuelT').value,
+    auxFuelT: $('auxFuelT').value,
+    mainLoadPct: $('mainLoadPct').value,
+    auxLoadPct: $('auxLoadPct').value,
+    speedKn: $('speedKn').value,
+    portDays: $('portDays').value,
+    mainSfoc: $('mainSfoc').value,
+    auxSfoc: $('auxSfoc').value,
+    improvePct: $('improvePct').value
+  };
+}
+function fillForm(input) {
+  if (!input) return;
+  $('shipType').value = input.shipType || 'bulk';
+  $('capacity').value = input.capacity || '';
+  $('baseYear').value = input.baseYear || '2026';
+  $('distanceNm').value = input.distanceNm || '';
+  $('meKw').value = input.meKw || '';
+  $('auxKw').value = input.auxKw || '';
+  $('mainFuel').value = input.mainFuel || 'hfo';
+  $('auxFuel').value = input.auxFuel || 'mgo';
+  ['mainFuelT', 'auxFuelT', 'mainLoadPct', 'auxLoadPct', 'speedKn', 'portDays', 'mainSfoc', 'auxSfoc', 'improvePct'].forEach(function (k) {
+    $(k).value = input[k] === undefined ? '' : input[k];
+  });
+  setMode(input.mode === 'power' ? 'power' : 'fuel');
+  updateCapacityLabel();
+}
+function renderResult(r) {
+  $('baseLabel').textContent = r.baseYear + ' 年实达 CII';
+  $('attainedText').textContent = fixed(r.attained, 3);
+  $('ratingBase').className = 'badge badge-' + r.ratingBase;
+  $('ratingBase').textContent = r.ratingBase;
+  var ratioBase = r.attained / r.requiredBase;
+  $('ratioBase').textContent = (ratioBase > 1 ? '+' : '') + fixed((ratioBase - 1) * 100, 1) + '%';
+  $('requiredBaseText').textContent = fixed(r.requiredBase, 3);
+  $('referenceText').textContent = fixed(r.reference, 3);
+  $('attained2030Text').textContent = fixed(r.attained2030, 3);
+  $('rating2030').className = 'badge badge-' + r.rating2030;
+  $('rating2030').textContent = r.rating2030;
+  var gap = r.required2030 > 0 ? (r.attained2030 / r.required2030 - 1) * 100 : 0;
+  $('gap2030').textContent = '要求 ' + fixed(r.required2030, 3) + (gap > 0 ? ' · +' : ' · ') + fixed(gap, 1) + '%';
+
+  $('metaGrid').innerHTML =
+    '<span>船型：<b>' + r.shipLabel + '</b></span>' +
+    '<span>' + r.capacityLabel + '：<b>' + fixed(r.capacity, 0) + '</b></span>' +
+    '<span>年航行海里：<b>' + fixed(r.distanceNm, 0) + '</b></span>' +
+    '<span>估算方式：<b>' + (r.mode === 'power' ? '按功率 / 航速' : '按燃油消耗') + '</b></span>' +
+    '<span>主机油耗：<b>' + fixed(r.mainFuelT, 1) + ' t</b>（' + r.mainFuelLabel + '）</span>' +
+    '<span>辅机油耗：<b>' + fixed(r.auxFuelT, 1) + ' t</b>（' + r.auxFuelLabel + '）</span>' +
+    '<span>CO₂ 排放：<b>' + fixed(r.co2T, 0) + ' t</b></span>' +
+    '<span>航行小时：<b>' + fixed(r.sailingHours, 0) + ' h</b></span>' +
+    '<span>年度改善率：<b>' + fixed(r.improvePct, 1) + '%</b></span>';
+
+  var html = '';
+  r.rows.forEach(function (row) {
+    html += '<tr><td>' + row.year + '</td><td>' + fixed(row.attained, 3) + '</td><td>' +
+      fixed(row.required, 3) + '</td><td>' + (row.ratio > 1 ? '+' : '') +
+      fixed((row.ratio - 1) * 100, 1) + '%</td><td>' + badgeHtml(row.rating) + '</td></tr>';
+  });
+  $('tableBody').innerHTML = html;
+  $('resultNote').textContent = '实达 CII 按「每年改善 ' + fixed(r.improvePct, 1) +
+    '%」外推；要求 CII 按 IMO 折减系数逐年收紧。估算值不等同船级社签发的正式评级。';
+  $('results').className = 'card results show';
+}
+function drawChart(r) {
+  var canvas = $('chart');
+  var cssW = canvas.clientWidth || 800;
+  var cssH = 280;
+  var dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  canvas.style.height = cssH + 'px';
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  var left = 48, right = 16, top = 18, bottom = 34;
+  var plotW = cssW - left - right;
+  var plotH = cssH - top - bottom;
+  var values = [];
+  r.rows.forEach(function (row) {
+    values.push(row.attained); values.push(row.required); values.push(row.boundaryC);
+  });
+  var yMin = Math.min.apply(null, values);
+  var yMax = Math.max.apply(null, values);
+  var span = yMax - yMin;
+  if (span < 0.5) {
+    yMin = Math.max(0, yMin - 0.25); yMax += 0.25; span = yMax - yMin;
+  } else {
+    yMin = Math.max(0, yMin - span * 0.12); yMax += span * 0.12; span = yMax - yMin;
+  }
+  function xAt(i) { return left + plotW * i / Math.max(1, r.rows.length - 1); }
+  function yAt(v) { return top + plotH * (1 - (v - yMin) / span); }
+
+  ctx.strokeStyle = '#eceef1';
+  ctx.lineWidth = 1;
+  ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#8a9099';
+  ctx.textAlign = 'right';
+  for (var i = 0; i <= 4; i++) {
+    var gy = top + plotH * i / 4;
+    ctx.beginPath(); ctx.moveTo(left, gy); ctx.lineTo(cssW - right, gy); ctx.stroke();
+    ctx.fillText(fixed(yMax - span * i / 4, 1), left - 8, gy + 4);
+  }
+  ctx.textAlign = 'center';
+  for (i = 0; i < r.rows.length; i++) {
+    if (r.rows.length > 6 && i % 2 === 1) continue;
+    ctx.fillStyle = '#646a73';
+    ctx.fillText(String(r.rows[i].year), xAt(i), cssH - 10);
+  }
+  function drawSeries(getter, color, dashed) {
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = dashed ? 1.5 : 2.5;
+    ctx.setLineDash(dashed ? [5, 4] : []);
+    for (var k = 0; k < r.rows.length; k++) {
+      var px = xAt(k), py = yAt(getter(r.rows[k]));
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (!dashed) {
+      ctx.fillStyle = color;
+      for (var j = 0; j < r.rows.length; j++) {
+        ctx.beginPath(); ctx.arc(xAt(j), yAt(getter(r.rows[j])), 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  drawSeries(function (row) { return row.boundaryC; }, '#c53030', true);
+  drawSeries(function (row) { return row.required; }, '#d97706', false);
+  drawSeries(function (row) { return row.attained; }, '#1769e0', false);
+  var last = r.rows[r.rows.length - 1];
+  ctx.fillStyle = '#1769e0';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('2030 ' + fixed(last.attained, 1),
+    Math.min(xAt(r.rows.length - 1), cssW - right - 4), Math.max(13, yAt(last.attained) - 9));
+}
+function calculate() {
+  var input = collectInput();
+  var result = calcCII(input);
+  if (result.error) {
+    showError(result.error);
+    return;
+  }
+  showError('');
+  currentInput = input;
+  currentResult = result;
+  renderResult(result);
+  drawChart(result);
+  $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function loadRecords() {
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function persistRecords(records) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(records.slice(0, 100)));
+    return true;
+  } catch (e) {
+    showError('本机存储不可用，记录未保存：' + e.message);
+    return false;
+  }
+}
+function renderHistory() {
+  var records = loadRecords();
+  $('historyEmpty').style.display = records.length ? 'none' : 'block';
+  $('clearAllWrap').style.display = records.length ? 'flex' : 'none';
+  var html = '';
+  records.forEach(function (rec) {
+    var s = rec.summary || {};
+    html += '<li><div class="info"><strong>' + (rec.shipLabel || '船舶') + ' · ' +
+      (rec.baseYear || '-') + ' 基准</strong>' +
+      '实达 ' + fixed(s.attained, 2) + '（' + (s.ratingBase || '-') + '） · 2030 ' +
+      fixed(s.attained2030, 2) + '（' + (s.rating2030 || '-') + '） · ' +
+      (rec.createdAt ? new Date(rec.createdAt).toLocaleString('zh-CN') : '') +
+      '</div><div class="ops"><button class="btn-secondary" data-act="open" data-id="' + rec.id + '">打开</button>' +
+      '<button class="btn-danger" data-act="delete" data-id="' + rec.id + '">删除</button></div></li>';
+  });
+  $('historyList').innerHTML = html;
+}
+function saveRecord() {
+  if (!currentResult) {
+    showError('请先计算一次，再保存结果。');
+    return;
+  }
+  var records = loadRecords();
+  records.unshift({
+    id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
+    createdAt: new Date().toISOString(),
+    input: currentInput,
+    shipLabel: currentResult.shipLabel,
+    baseYear: currentResult.baseYear,
+    summary: {
+      attained: currentResult.attained,
+      ratingBase: currentResult.ratingBase,
+      attained2030: currentResult.attained2030,
+      required2030: currentResult.required2030,
+      rating2030: currentResult.rating2030
+    }
+  });
+  if (persistRecords(records)) {
+    showError('');
+    renderHistory();
+    $('historyList').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+function bindEvents() {
+  document.querySelectorAll('.mode-option').forEach(function (el) {
+    el.addEventListener('click', function () { setMode(el.getAttribute('data-mode')); });
+  });
+  $('shipType').addEventListener('change', updateCapacityLabel);
+  $('calcBtn').addEventListener('click', calculate);
+  $('saveBtn').addEventListener('click', saveRecord);
+  $('clearBtn').addEventListener('click', function () {
+    fillForm({
+      mode: 'fuel', shipType: 'bulk', capacity: '63500', baseYear: '2026', distanceNm: '55000',
+      meKw: '24000', auxKw: '1500', mainFuel: 'hfo', auxFuel: 'mgo',
+      mainFuelT: '5200', auxFuelT: '400', mainLoadPct: '80', auxLoadPct: '30',
+      speedKn: '13.5', portDays: '4', mainSfoc: '175', auxSfoc: '205', improvePct: '0'
+    });
+    showError('');
+  });
+  $('historyList').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var records = loadRecords();
+    var idx = -1;
+    for (var i = 0; i < records.length; i++) if (records[i].id === id) { idx = i; break; }
+    if (idx < 0) return;
+    if (btn.getAttribute('data-act') === 'open') {
+      fillForm(records[idx].input);
+      calculate();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      records.splice(idx, 1);
+      persistRecords(records);
+      renderHistory();
+    }
+  });
+  $('clearAllBtn').addEventListener('click', function () {
+    if (window.confirm('确定清空本机全部计算记录？此操作不可撤销。')) {
+      persistRecords([]);
+      renderHistory();
+    }
+  });
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    if (!currentResult) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { drawChart(currentResult); }, 120);
+  });
+}
+initSelects();
+bindEvents();
+renderHistory();
+/* 自检：与小程序相同的 IMO 公开例题 */
+(function selfCheck() {
+  var r = calcCII({
+    mode: 'fuel', shipType: 'bulk', capacity: 63500, baseYear: 2026, distanceNm: 55000,
+    mainFuel: 'hfo', auxFuel: 'mgo', mainFuelT: 5200, auxFuelT: 400, improvePct: 0
+  });
+  if (!r.error && Math.abs(r.reference - 4.886) < 0.01 && Math.abs(r.requiredBase - 4.348) < 0.01) {
+    console.log('CII 内核自检通过：参考线 ' + fixed(r.reference, 3) + '，要求 ' + fixed(r.requiredBase, 3) + '，实达 ' + fixed(r.attained, 3) + '，评级 ' + r.ratingBase);
+  } else {
+    console.warn('CII 内核自检异常', r.error || r);
+  }
+})();
+</script>
+</body>
+</html>
