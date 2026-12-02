@@ -604,7 +604,7 @@ function renderResult(r) {
     '<span>主机油耗：<b>' + fixed(r.mainFuelT, 1) + ' t</b>（' + r.mainFuelLabel + '）</span>' +
     '<span>辅机油耗：<b>' + fixed(r.auxFuelT, 1) + ' t</b>（' + r.auxFuelLabel + '）</span>' +
     '<span>CO₂ 排放：<b>' + fixed(r.co2T, 0) + ' t</b></span>' +
-    '<span>航行小时：<b>' + fixed(r.sailingHours, 0) + ' h</b></span>' +
+    (r.sailingHours > 0 ? '<span>航行小时：<b>' + fixed(r.sailingHours, 0) + ' h</b></span>' : '') +
     '<span>年度改善率：<b>' + fixed(r.improvePct, 1) + '%</b></span>';
 
   var html = '';
