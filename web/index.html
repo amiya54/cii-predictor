@@ -135,35 +135,23 @@
 
   .brandbar {
     margin: 0 -20px;
-    padding: 13px 26px;
-    display: flex; align-items: center; gap: 12px;
-    color: #fff;
+    padding: 16px 26px;
+    display: flex; align-items: center; gap: 16px;
+    color: var(--navy);
     background:
-      radial-gradient(600px 120px at 85% 130%, rgba(224,165,36,.22), transparent 60%),
-      linear-gradient(100deg, #071d38 0%, #0b2545 55%, #123c69 100%);
+      radial-gradient(600px 130px at 88% 140%, rgba(224,165,36,.16), transparent 60%),
+      linear-gradient(100deg, #ffffff 0%, #f6f9fc 100%);
     border-bottom: 3px solid var(--gold);
   }
-  .brand-logo {
-    position: relative; flex: 0 0 46px; width: 46px; height: 46px;
-    border-radius: 12px; overflow: hidden;
-    border: 2px solid rgba(255,255,255,.65);
-    background: linear-gradient(145deg, #e0a524, #b7791f);
-    box-shadow: 0 3px 12px rgba(0,0,0,.25);
-  }
-  .brand-logo .fallback {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    font-size: 16px; font-weight: 800; color: #fff; letter-spacing: 1px;
-  }
+  .brand-logo { display: flex; align-items: center; }
   .brand-logo img {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: contain; background: #fff; padding: 2px;
+    display: block; height: 50px; width: auto; max-width: 100%;
   }
-  .brand-name { font-size: 17px; font-weight: 800; line-height: 1.25; }
-  .brand-sub { font-size: 10.5px; letter-spacing: 1.2px; color: rgba(255,255,255,.72); margin-top: 2px; }
   .brand-tag {
-    margin-left: auto; font-size: 11px; padding: 5px 12px;
-    border: 1px solid rgba(255,255,255,.32); border-radius: 999px;
-    color: rgba(255,255,255,.9);
+    margin-left: auto; font-size: 11px; padding: 6px 13px;
+    border: 1px solid rgba(11,37,69,.22); border-radius: 999px;
+    color: var(--navy2); background: rgba(255,255,255,.7);
+    white-space: nowrap;
   }
 
   header.hero {
@@ -260,6 +248,7 @@
   .footer-brand { color: var(--navy); font-weight: 700; font-size: 12px; }
   @media (max-width: 720px) {
     .brandbar { padding: 11px 16px; }
+    .brand-logo img { height: 38px; }
     .brand-tag { display: none; }
     header.hero { padding: 24px 18px; }
     h1 { font-size: 25px; }
@@ -330,12 +319,7 @@
 <div class="app">
   <div class="brandbar">
     <div class="brand-logo">
-      <span class="fallback">友联</span>
-      <img src="logo.png" alt="" onerror="this.style.display='none'">
-    </div>
-    <div>
-      <div class="brand-name">深圳友联船厂 · 招商重工（深圳）</div>
-      <div class="brand-sub">SHENZHEN YULIAN DOCKYARD · CHINA MERCHANTS HEAVY INDUSTRY</div>
+      <img src="logo.png" alt="招商船舶孖洲岛基地 CMI MAZHOU ISLAND BASE">
     </div>
     <div class="brand-tag">CII 估算工具 · 内部预研</div>
   </div>
@@ -568,7 +552,7 @@
   </section>
 
   <footer>
-    <div class="footer-brand">深圳友联船厂 · 招商重工（深圳）</div>
+    <div class="footer-brand">招商船舶孖洲岛基地 · CMI MAZHOU ISLAND BASE（深圳友联船厂）</div>
     估算口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级 · MEPC.364(79) 燃油 CF。<br>
     结果仅供内部预研，不等同船级社签发的正式 CII 评级。
   </footer>
