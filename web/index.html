@@ -573,6 +573,7 @@
         <button class="btn-secondary" id="cmpPngBtn">下载图表 PNG</button>
       </div>
       <div class="section-title" style="margin-top:18px">逐年评级表（CIIRef = 当年要求 CII）</div>
+      <div class="note">CIIRef 只由「船型 + 容量 + 年份」决定（参考线 × 当年折减系数），与各方案无关，所以每一方案该行数字相同；方案之间真正比的是同一行 CIIRef 下的评级颜色。改船型、DWT 或方案实达值会即时重算。</div>
       <div class="table-scroll"><table class="cmp-table" id="cmpTable"></table></div>
       <div class="note">评级按 MEPC.354(78) 船型边界判定；方案实达 CII 为填入值，不随年份自动改善。若需逐年改善，请在上方按预测模式算好后再加入对比。</div>
     </div>
@@ -1732,6 +1733,10 @@ function initCompare() {
     updateCmpCapacityLabel();
     if (cmpResult) computeCompare(true);
   });
+  $('cmpCapacity').addEventListener('input', function () {
+    if (cmpResult) computeCompare(true);
+  });
+  var cmpInputTimer = null;
   $('cmpScenarios').addEventListener('input', function (e) {
     var row = e.target.closest('.scenario-row');
     if (!row) return;
@@ -1742,6 +1747,8 @@ function initCompare() {
       cmpScenarios[i].attained = raw === '' ? '' : parseFloat(raw);
     }
     cmpSave();
+    clearTimeout(cmpInputTimer);
+    cmpInputTimer = setTimeout(function () { if (cmpResult) computeCompare(true); }, 350);
   });
   $('cmpScenarios').addEventListener('click', function (e) {
     var btn = e.target.closest('button[data-act="del"]');
