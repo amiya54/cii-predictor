@@ -116,6 +116,20 @@
   @media (max-width: 480px) {
     .grid, .grid.three, .kpi-row, .meta-grid { grid-template-columns: 1fr; }
   }
+  .advice-box {
+    margin-top: 16px; padding: 15px 18px; border-radius: 12px;
+    background: linear-gradient(135deg, #f0f7ff, #eefaf7);
+    border: 1px solid #cfe3f5;
+  }
+  .advice-title { font-size: 14px; font-weight: 700; color: #0f4fa8; margin-bottom: 8px; }
+  .advice-row { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: #243b53; line-height: 1.7; }
+  .advice-row b { color: #0b2545; }
+  .advice-ok { color: #1a7f5a; font-weight: 600; }
+  .advice-warn { color: #b45309; font-weight: 600; }
+
+  .checkline { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--navy); }
+  .checkline input { width: 16px; height: 16px; accent-color: #0e9aa7; cursor: pointer; }
+
   /* ===== 友联船厂品牌化视觉升级 ===== */
   :root {
     --navy: #0b2545;
@@ -429,6 +443,15 @@
           <label for="auxSfoc">辅机比油耗 SFOC（g/kWh）</label>
           <input id="auxSfoc" type="number" value="205" placeholder="205">
         </div>
+        <div class="field" style="grid-column:1/-1">
+          <label class="checkline"><input id="autoLoad" type="checkbox"><span>按螺旋桨定律自动修正主机负荷（航速降 → 主机负荷按 V³ 下降）</span></label>
+          <span class="hint">勾选后，上面的「主机常用负荷率」视为参考航速下的负荷率；改服务航速会自动换算主机负荷。辅机负荷率不受影响。</span>
+        </div>
+        <div class="field" id="refSpeedField" style="display:none">
+          <label for="refSpeedKn">参考航速（节）</label>
+          <input id="refSpeedKn" type="number" value="13.5" placeholder="13.5">
+          <span class="hint">主机常用负荷率对应的航速。</span>
+        </div>
       </div>
     </div>
 
@@ -443,6 +466,7 @@
     <div class="actions">
       <button class="btn-primary" id="calcBtn">计算 CII 并生成图表</button>
       <button class="btn-secondary" id="saveBtn">保存本次结果</button>
+      <button class="btn-secondary" id="reportBtn">导出一页式汇报图 PNG</button>
       <button class="btn-secondary" id="clearBtn">恢复示例值</button>
     </div>
   </section>
@@ -478,12 +502,23 @@
       </div>
     </div>
 
-    <div class="section-title">逐年预测</div>
+    <div class="section-title" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <span>逐年预测</span>
+      <label class="checkline" style="font-size:12px;font-weight:500">
+        <input id="showHistory" type="checkbox">
+        <span>从 2023 年起展示（早期实达值按改善率倒推）</span>
+      </label>
+    </div>
     <table>
       <thead><tr><th>年份</th><th>实达 CII</th><th>要求 CII</th><th>相对要求</th><th>评级</th></tr></thead>
       <tbody id="tableBody"></tbody>
     </table>
     <div class="note" id="resultNote"></div>
+
+    <div class="advice-box" id="adviceBox">
+      <div class="advice-title">2030 达标反算 · 以保 C 级为例</div>
+      <div id="adviceBody"></div>
+    </div>
   </section>
 
   <section class="card" id="compareCard">
@@ -513,7 +548,9 @@
     <div class="actions">
       <button class="btn-secondary" id="cmpAddBtn">＋ 添加方案</button>
       <button class="btn-secondary" id="cmpFromResult">加入当前计算结果</button>
+      <button class="btn-secondary" id="cmpSpeedBatch">按航速批量生成</button>
       <button class="btn-primary" id="cmpRunBtn">生成对比图与表</button>
+      <span class="hint" style="align-self:center">「按航速批量生成」用上方功率模式参数，按当前航速及 -0.5/-1.0/-1.5 节各生成一个方案。</span>
     </div>
 
     <div class="cmp-output" id="cmpOutput">
@@ -691,6 +728,7 @@ function calcCII(input) {
   var mainFuel = getFuel(input.mainFuel);
   var auxFuel = getFuel(input.auxFuel);
   var mainFuelT = 0, auxFuelT = 0, sailingHours = 0, portHours = 0;
+  var autoLoad = false, refSpeedKn = 13.5, effMainLoadPct = input.mainLoadPct;
   if (input.mode === 'fuel') {
     mainFuelT = num(input.mainFuelT, 0);
     auxFuelT = num(input.auxFuelT, 0);
@@ -712,8 +750,18 @@ function calcCII(input) {
     var mainSfoc = num(input.mainSfoc, mainFuel.sfocMain);
     var auxSfoc = num(input.auxSfoc, auxFuel.sfocAux);
     if (mainSfoc <= 0 || auxSfoc <= 0) return { error: '比油耗 SFOC 必须大于 0' };
+    // 螺旋桨定律：主机功率 ∝ 航速³。默认关闭，保持原「负荷率固定」行为；
+    // 勾选时，填写的主机负荷率视为参考航速下的负荷，按 (实际航速/参考航速)³ 修正。
+    autoLoad = input.autoLoad === true || input.autoLoad === 'true' || input.autoLoad === 'on';
+    refSpeedKn = num(input.refSpeedKn, 13.5);
+    if (autoLoad && refSpeedKn <= 0) return { error: '参考航速必须大于 0' };
+    effMainLoadPct = mainLoadPct;
+    if (autoLoad) {
+      effMainLoadPct = mainLoadPct * Math.pow(speedKn / refSpeedKn, 3);
+      if (effMainLoadPct > 100) effMainLoadPct = 100;
+    }
     sailingHours = distance / speedKn;
-    mainFuelT = meKw * (mainLoadPct / 100) * sailingHours * mainSfoc / 1e6;
+    mainFuelT = meKw * (effMainLoadPct / 100) * sailingHours * mainSfoc / 1e6;
     auxFuelT = auxKw * (auxLoadPct / 100) * (sailingHours + portHours) * auxSfoc / 1e6;
     if (mainFuelT + auxFuelT <= 0) return { error: '按功率航速估算的燃油量为 0，请检查负荷率' };
   }
@@ -739,6 +787,7 @@ function calcCII(input) {
     mode: input.mode === 'power' ? 'power' : 'fuel', baseYear: baseYear, distanceNm: distance,
     mainFuelLabel: mainFuel.label, auxFuelLabel: auxFuel.label,
     mainFuelT: mainFuelT, auxFuelT: auxFuelT, co2T: co2T, sailingHours: sailingHours, portHours: portHours,
+    autoLoad: autoLoad, refSpeedKn: refSpeedKn, effMainLoadPct: effMainLoadPct,
     reference: ref, attained: attained, requiredBase: requiredBase, ratingBase: rows[0].rating,
     attained2030: last.attained, required2030: last.required, rating2030: last.rating,
     boundary: boundary, rows: rows, improvePct: improvePct
@@ -822,6 +871,8 @@ function collectInput() {
     portDays: $('portDays').value,
     mainSfoc: $('mainSfoc').value,
     auxSfoc: $('auxSfoc').value,
+    autoLoad: $('autoLoad').checked,
+    refSpeedKn: $('refSpeedKn').value,
     improvePct: $('improvePct').value
   };
 }
@@ -835,11 +886,16 @@ function fillForm(input) {
   $('auxKw').value = input.auxKw || '';
   $('mainFuel').value = input.mainFuel || 'hfo';
   $('auxFuel').value = input.auxFuel || 'mgo';
-  ['mainFuelT', 'auxFuelT', 'mainLoadPct', 'auxLoadPct', 'speedKn', 'portDays', 'mainSfoc', 'auxSfoc', 'improvePct'].forEach(function (k) {
+  ['mainFuelT', 'auxFuelT', 'mainLoadPct', 'auxLoadPct', 'speedKn', 'portDays', 'mainSfoc', 'auxSfoc', 'refSpeedKn', 'improvePct'].forEach(function (k) {
     $(k).value = input[k] === undefined ? '' : input[k];
   });
+  $('autoLoad').checked = input.autoLoad === true || input.autoLoad === 'true';
+  toggleRefSpeedField();
   setMode(input.mode === 'power' ? 'power' : 'fuel');
   updateCapacityLabel();
+}
+function toggleRefSpeedField() {
+  $('refSpeedField').style.display = $('autoLoad').checked ? 'block' : 'none';
 }
 function renderResult(r) {
   $('baseLabel').textContent = r.baseYear + ' 年实达 CII';
@@ -862,21 +918,96 @@ function renderResult(r) {
     '<span>年航行海里：<b>' + fixed(r.distanceNm, 0) + '</b></span>' +
     '<span>估算方式：<b>' + (r.mode === 'power' ? '按功率 / 航速' : '按燃油消耗') + '</b></span>' +
     '<span>主机油耗：<b>' + fixed(r.mainFuelT, 1) + ' t</b>（' + r.mainFuelLabel + '）</span>' +
+    (r.autoLoad ? '<span>主机实际负荷：<b>' + fixed(r.effMainLoadPct, 1) + '%</b>（V³ 修正，参考 ' + fixed(r.refSpeedKn, 1) + ' 节）</span>' : '') +
     '<span>辅机油耗：<b>' + fixed(r.auxFuelT, 1) + ' t</b>（' + r.auxFuelLabel + '）</span>' +
     '<span>CO₂ 排放：<b>' + fixed(r.co2T, 0) + ' t</b></span>' +
     (r.sailingHours > 0 ? '<span>航行小时：<b>' + fixed(r.sailingHours, 0) + ' h</b></span>' : '') +
     '<span>年度改善率：<b>' + fixed(r.improvePct, 1) + '%</b></span>';
 
+  var displayRows = r.rows.slice();
+  if ($('showHistory') && $('showHistory').checked && r.baseYear > 2023 && r.improvePct > 0) {
+    var early = [];
+    for (var y = 2023; y < r.baseYear; y++) {
+      var att = r.attained / Math.pow(1 - r.improvePct / 100, r.baseYear - y);
+      var req = requiredCII(r.reference, y);
+      var ratio = att / req;
+      early.push({
+        year: y, attained: att, required: req, ratio: ratio,
+        rating: ratingOf(ratio, currentInput.shipType, r.capacity), early: true
+      });
+    }
+    displayRows = early.concat(displayRows);
+  }
   var html = '';
-  r.rows.forEach(function (row) {
-    html += '<tr><td>' + row.year + '</td><td>' + fixed(row.attained, 3) + '</td><td>' +
+  displayRows.forEach(function (row) {
+    html += '<tr' + (row.early ? ' style="opacity:.62"' : '') + '><td>' + row.year + '</td><td>' +
+      fixed(row.attained, 3) + '</td><td>' +
       fixed(row.required, 3) + '</td><td>' + (row.ratio > 1 ? '+' : '') +
       fixed((row.ratio - 1) * 100, 1) + '%</td><td>' + badgeHtml(row.rating) + '</td></tr>';
   });
   $('tableBody').innerHTML = html;
   $('resultNote').textContent = '实达 CII 按「每年改善 ' + fixed(r.improvePct, 1) +
     '%」外推；要求 CII 按 IMO 折减系数逐年收紧。估算值不等同船级社签发的正式评级。';
+  renderAdvice(r, currentInput);
   $('results').className = 'card results show';
+}
+/* 反算：2030 保 C 级所需的年改善率 / 减排量 / 降速幅度 */
+function computeAdvice(r, input) {
+  var years = 2030 - r.baseYear;
+  if (years <= 0) return { done: true, text: '基准年已是 2030，无需反算。' };
+  var d3 = r.boundary[2];                       // C 级上界系数
+  var target = r.required2030 * d3;             // 2030 要达到的实达 CII 上限
+  var ratio = target / r.attained;              // 需要的总体降幅比例
+  if (ratio >= 1) {
+    return {
+      done: true,
+      text: '当前基准年实达 CII <b>' + fixed(r.attained, 3) + '</b>，已低于 2030 年 C 级上限 <b>' +
+        fixed(target, 3) + '</b>；即使不额外改善，按当前水平也可保持 C 级以上。'
+    };
+  }
+  var improve = (1 - Math.pow(ratio, 1 / years)) * 100;
+  // 年减排吨数：把当前 CO2 按同样路径降到目标水平，一年需削减的 CO2
+  var co2Now = r.co2T;
+  var co2Target = target * r.capacity * r.distanceNm / 1e6;
+  var cutTotal = co2Now - co2Target;
+  var cutPerYear = cutTotal / years;
+  // 折成燃油吨数（按当前主辅燃料加权 CF）
+  var totalFuel = r.mainFuelT + r.auxFuelT;
+  var avgCF = totalFuel > 0 ? co2Now / totalFuel : 3.114;
+  var fuelPerYear = cutPerYear / avgCF;
+  // 降速幅度：主机油耗 ∝ V²（自动修正时）或 ∝ 1/V（固定负荷时）；用数值试算求达到 target 的航速
+  var speedAdvice = '';
+  if (input.mode === 'power' && num(input.speedKn, 0) > 0) {
+    var v0 = num(input.speedKn, 0);
+    var vNeed = v0;
+    var found = false;
+    for (var v = v0; v >= 4; v -= 0.05) {
+      var trial = Object.assign({}, input, { speedKn: v });
+      var rr = calcCII(trial);
+      if (!rr.error && rr.attained <= target) { vNeed = v; found = true; break; }
+    }
+    if (found && vNeed < v0 - 0.01) {
+      speedAdvice = ' · 在功率模式下，把服务航速从 <b>' + fixed(v0, 1) + ' 节</b>降至约 <b>' +
+        fixed(vNeed, 1) + ' 节</b>（其他条件不变）即可达标';
+    }
+  }
+  return {
+    done: false, improve: improve, target: target, cutPerYear: cutPerYear,
+    fuelPerYear: fuelPerYear, speedAdvice: speedAdvice
+  };
+}
+function renderAdvice(r, input) {
+  var a = computeAdvice(r, input);
+  $('adviceBody').innerHTML = a.done
+    ? '<div class="advice-row">' + a.text + '</div>'
+    : '<div class="advice-row">' +
+      '<span>2030 保 C 需实达 CII ≤ <b>' + fixed(a.target, 3) + '</b></span>' +
+      '<span>需每年改善 <b class="advice-warn">' + fixed(a.improve, 1) + '%</b></span>' +
+      '<span>每年需减排 CO₂ 约 <b>' + fixed(a.cutPerYear, 0) + ' t</b></span>' +
+      '<span>折合燃油约 <b>' + fixed(a.fuelPerYear, 0) + ' t/年</b></span>' +
+      '</div><div class="advice-row" style="margin-top:4px">' + a.speedAdvice +
+      (a.speedAdvice ? '（降速会延长航时，实际需结合船期核算）' : '当前为燃油模式；切到功率模式可反算建议降速。') +
+      '</div>';
 }
 function drawChart(r) {
   var canvas = $('chart');
@@ -1030,14 +1161,20 @@ function bindEvents() {
     el.addEventListener('click', function () { setMode(el.getAttribute('data-mode')); });
   });
   $('shipType').addEventListener('change', updateCapacityLabel);
+  $('autoLoad').addEventListener('change', toggleRefSpeedField);
+  $('showHistory').addEventListener('change', function () {
+    if (currentResult && currentInput) renderResult(currentResult);
+  });
   $('calcBtn').addEventListener('click', calculate);
   $('saveBtn').addEventListener('click', saveRecord);
+  $('reportBtn').addEventListener('click', exportReport);
   $('clearBtn').addEventListener('click', function () {
     fillForm({
       mode: 'fuel', shipType: 'bulk', capacity: '63500', baseYear: '2026', distanceNm: '55000',
       meKw: '24000', auxKw: '1500', mainFuel: 'hfo', auxFuel: 'mgo',
       mainFuelT: '5200', auxFuelT: '400', mainLoadPct: '80', auxLoadPct: '30',
-      speedKn: '13.5', portDays: '4', mainSfoc: '175', auxSfoc: '205', improvePct: '0'
+      speedKn: '13.5', portDays: '4', mainSfoc: '175', auxSfoc: '205',
+      autoLoad: false, refSpeedKn: '13.5', improvePct: '0'
     });
     showError('');
   });
@@ -1362,6 +1499,218 @@ function csvCell(v) {
   var s = String(v == null ? '' : v);
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
+/* ===== 一页式汇报图：logo + 参数 + KPI + 趋势图 + 逐年表 + 反算 ===== */
+function stripTags(s) { return String(s == null ? '' : s).replace(/<[^>]+>/g, ''); }
+function exportReport() {
+  if (!currentResult) { showError('请先计算一次，再导出汇报图。'); return; }
+  var r = currentResult;
+  var input = currentInput || {};
+  var advice = computeAdvice(r, input);
+  var W = 1200, pad = 40, innerW = W - pad * 2;
+  var rowH = 30;
+  var tableH = 44 + r.rows.length * rowH + 14;
+  var adviceH = 92;
+  var H = 76 + 64 + 132 + 104 + 320 + tableH + adviceH + 66;
+  var cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  var ctx = cv.getContext('2d');
+
+  function roundRect(x, y, w, h, rad) {
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+  function line(x1, y1, x2, y2, color, width) {
+    ctx.strokeStyle = color || '#dbe4ee'; ctx.lineWidth = width || 1;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+
+  function drawAll(logo) {
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    var y = 0;
+
+    // 品牌栏
+    ctx.fillStyle = '#f6f9fc'; ctx.fillRect(0, 0, W, 76);
+    ctx.fillStyle = '#e0a524'; ctx.fillRect(0, 73, W, 3);
+    if (logo) { try { ctx.drawImage(logo, pad, 14, 300, 42); } catch (e) {} }
+    ctx.fillStyle = '#0f4fa8'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('CII 估算工具 · 内部预研', W - pad, 43);
+    y = 76;
+
+    // 标题
+    ctx.textAlign = 'left'; ctx.fillStyle = '#0b2545'; ctx.font = 'bold 28px sans-serif';
+    ctx.fillText('CII 碳强度预测报告', pad, y + 38);
+    ctx.fillStyle = '#64748b'; ctx.font = '13px sans-serif';
+    ctx.fillText('招商船舶孖洲岛基地 · CMI MAZHOU ISLAND BASE　|　生成日期：' +
+      new Date().toLocaleDateString('zh-CN'), pad, y + 59);
+    y += 64;
+
+    // 参数区
+    ctx.fillStyle = '#f8fafc'; roundRect(pad, y, innerW, 120, 10); ctx.fill();
+    ctx.strokeStyle = '#dbe4ee'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#0f4fa8'; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('计算参数', pad + 16, y + 24);
+    ctx.fillStyle = '#243b53'; ctx.font = '13px sans-serif';
+    var meta = [
+      ['船型', r.shipLabel], [r.capacityLabel, fixed(r.capacity, 0)],
+      ['基准年份', String(r.baseYear)], ['年航行海里', fixed(r.distanceNm, 0) + ' nm'],
+      ['估算方式', r.mode === 'power' ? '按功率 / 航速' : '按燃油消耗'],
+      ['主机燃料', r.mainFuelLabel], ['辅机燃料', r.auxFuelLabel],
+      ['主机油耗', fixed(r.mainFuelT, 1) + ' t'], ['辅机油耗', fixed(r.auxFuelT, 1) + ' t'],
+      ['CO₂ 排放', fixed(r.co2T, 0) + ' t'], ['年度改善率', fixed(r.improvePct, 1) + '%']
+    ];
+    meta.forEach(function (m, i) {
+      var col = i % 4, row = Math.floor(i / 4);
+      var mx = pad + 16 + col * (innerW - 32) / 4;
+      var my = y + 48 + row * 26;
+      ctx.fillStyle = '#64748b'; ctx.fillText(m[0] + '：', mx, my);
+      var labelW = ctx.measureText(m[0] + '：').width;
+      ctx.fillStyle = '#0b2545'; ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(m[1], mx + labelW, my);
+      ctx.font = '13px sans-serif';
+    });
+    y += 132;
+
+    // KPI 区
+    var kpiW = (innerW - 24) / 3;
+    var kpis = [
+      { label: r.baseYear + ' 年实达 CII', value: fixed(r.attained, 3), sub: '评级 ' + r.ratingBase + ' · 参考线 ' + fixed(r.reference, 3), hl: false },
+      { label: '基准年要求 CII', value: fixed(r.requiredBase, 3), sub: '相对要求 ' + (r.attained / r.requiredBase > 1 ? '+' : '') + fixed((r.attained / r.requiredBase - 1) * 100, 1) + '%', hl: false },
+      { label: '2030 年预测 CII', value: fixed(r.attained2030, 3), sub: '评级 ' + r.rating2030 + ' · 要求 ' + fixed(r.required2030, 3), hl: true }
+    ];
+    kpis.forEach(function (k, i) {
+      var kx = pad + i * (kpiW + 12);
+      ctx.fillStyle = k.hl ? '#fffaf0' : '#f8fafc';
+      roundRect(kx, y, kpiW, 92, 10); ctx.fill();
+      ctx.strokeStyle = k.hl ? '#e0a524' : '#dbe4ee'; ctx.lineWidth = k.hl ? 2 : 1; ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#64748b'; ctx.font = '12px sans-serif';
+      ctx.fillText(k.label, kx + kpiW / 2, y + 24);
+      ctx.fillStyle = k.hl ? '#b7791f' : '#0b2545'; ctx.font = 'bold 30px sans-serif';
+      ctx.fillText(k.value, kx + kpiW / 2, y + 58);
+      ctx.fillStyle = '#64748b'; ctx.font = '12px sans-serif';
+      ctx.fillText(k.sub, kx + kpiW / 2, y + 80);
+    });
+    ctx.textAlign = 'left';
+    y += 104;
+
+    // 趋势图
+    var cTop = y, cH = 300, cLeft = pad + 52, cRight = W - pad - 20, cBottom = y + cH - 34;
+    var plotW = cRight - cLeft, plotH = cBottom - cTop - 8;
+    ctx.fillStyle = '#0f4fa8'; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('实达 CII 与要求 CII 趋势', pad, cTop - 6);
+    var vals = [];
+    r.rows.forEach(function (row) { vals.push(row.attained, row.required, row.boundaryC); });
+    var vMin = Math.min.apply(null, vals), vMax = Math.max.apply(null, vals);
+    var span = vMax - vMin;
+    if (span < 0.5) { vMin = Math.max(0, vMin - 0.25); vMax += 0.25; span = vMax - vMin; }
+    else { vMin = Math.max(0, vMin - span * 0.12); vMax += span * 0.12; span = vMax - vMin; }
+    function xAt(i) { return cLeft + plotW * i / Math.max(1, r.rows.length - 1); }
+    function yAt(v) { return cTop + 8 + plotH * (1 - (v - vMin) / span); }
+    ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+    for (var g = 0; g <= 4; g++) {
+      var gy = cTop + 8 + plotH * g / 4;
+      line(cLeft, gy, cRight, gy, '#eceef1', 1);
+      ctx.fillStyle = '#8a9099';
+      ctx.fillText(fixed(vMax - span * g / 4, 1), cLeft - 8, gy + 4);
+    }
+    ctx.textAlign = 'center';
+    r.rows.forEach(function (row, i) {
+      ctx.fillStyle = '#646a73'; ctx.fillText(String(row.year), xAt(i), cBottom + 20);
+    });
+    function series(getter, color, dashed) {
+      ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = dashed ? 1.5 : 2.5;
+      ctx.setLineDash(dashed ? [5, 4] : []);
+      r.rows.forEach(function (row, i) {
+        if (i === 0) ctx.moveTo(xAt(i), yAt(getter(row))); else ctx.lineTo(xAt(i), yAt(getter(row)));
+      });
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    series(function (row) { return row.boundaryC; }, '#c53030', true);
+    series(function (row) { return row.required; }, '#d97706', false);
+    series(function (row) { return row.attained; }, '#1769e0', false);
+    ctx.textAlign = 'left'; ctx.font = '12px sans-serif';
+    [['#1769e0', '实达 CII'], ['#d97706', '要求 CII'], ['#c53030', 'C/D 分界']].forEach(function (lg, i) {
+      var lx = cLeft + i * 130;
+      line(lx, cBottom + 30, lx + 20, cBottom + 30, lg[0], 3);
+      ctx.fillStyle = '#475569'; ctx.fillText(lg[1], lx + 26, cBottom + 34);
+    });
+    y += 320;
+
+    // 逐年表
+    ctx.fillStyle = '#0f4fa8'; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('逐年预测', pad, y - 6);
+    var colW = [110, 190, 190, 190, innerW - 680];
+    var tx = pad;
+    ctx.fillStyle = '#eef4fb'; ctx.fillRect(pad, y, innerW, 40);
+    ctx.fillStyle = '#0b2545'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ['年份', '实达 CII', '要求 CII', '相对要求', '评级'].forEach(function (h, i) {
+      var cw = colW[i];
+      ctx.fillText(h, tx + cw / 2, y + 26); tx += cw;
+    });
+    r.rows.forEach(function (row, ri) {
+      var ry = y + 40 + ri * rowH;
+      ctx.fillStyle = row.year === 2030 ? '#fffaf0' : (ri % 2 ? '#fbfdff' : '#fff');
+      ctx.fillRect(pad, ry, innerW, rowH);
+      var cells = [String(row.year), fixed(row.attained, 3), fixed(row.required, 3),
+        (row.ratio > 1 ? '+' : '') + fixed((row.ratio - 1) * 100, 1) + '%', row.rating];
+      var cx = pad;
+      cells.forEach(function (cell, ci) {
+        ctx.fillStyle = row.year === 2030 && ci === 4 ? '#b7791f' : '#243b53';
+        ctx.font = (ci === 4 ? 'bold ' : '') + '13px sans-serif';
+        ctx.fillText(cell, cx + colW[ci] / 2, ry + 20); cx += colW[ci];
+      });
+      line(pad, ry + rowH, pad + innerW, ry + rowH, '#eef1f5', 1);
+    });
+    y += tableH;
+
+    // 反算区
+    ctx.fillStyle = '#f0f7ff'; roundRect(pad, y, innerW, adviceH - 12, 10); ctx.fill();
+    ctx.strokeStyle = '#cfe3f5'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#0f4fa8'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('2030 达标反算 · 以保 C 级为例', pad + 16, y + 24);
+    ctx.fillStyle = '#243b53'; ctx.font = '13px sans-serif';
+    var adviceText = advice.done ? stripTags(advice.text) :
+      ('2030 保 C 需实达 CII ≤ ' + fixed(advice.target, 3) +
+       '；需每年改善 ' + fixed(advice.improve, 1) + '%' +
+       '；每年减排 CO₂ 约 ' + fixed(advice.cutPerYear, 0) + ' t' +
+       '（折合燃油约 ' + fixed(advice.fuelPerYear, 0) + ' t/年）' +
+       (advice.speedAdvice ? '；' + stripTags(advice.speedAdvice) : ''));
+    wrapText(ctx, adviceText, pad + 16, y + 48, innerW - 32, 20);
+    y += adviceH;
+
+    // 页脚
+    line(pad, y, W - pad, y, '#dbe4ee', 1);
+    ctx.fillStyle = '#8a9099'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('估算口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级 · MEPC.364(79) 燃油 CF。', pad, y + 20);
+    ctx.fillText('结果仅供内部预研，不等同船级社签发的正式 CII 评级。', pad, y + 38);
+
+    var dataUrl;
+    try { dataUrl = cv.toDataURL('image/png'); }
+    catch (e) { showError('汇报图导出失败：' + e.message); return; }
+    var a = document.createElement('a');
+    a.href = dataUrl; a.download = 'CII碳强度预测报告_' + r.baseYear + '.png';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+  function wrapText(context, text, x, yPos, maxW, lh) {
+    var lineText = '', lines = [];
+    for (var i = 0; i < text.length; i++) {
+      var test = lineText + text[i];
+      if (context.measureText(test).width > maxW && lineText) { lines.push(lineText); lineText = text[i]; }
+      else lineText = test;
+    }
+    if (lineText) lines.push(lineText);
+    lines.slice(0, 2).forEach(function (ln, i) { context.fillText(ln, x, yPos + i * lh); });
+  }
+  var img = new Image();
+  img.onload = function () { drawAll(img); };
+  img.onerror = function () { drawAll(null); };
+  img.src = 'logo.png';
+}
 function initCompare() {
   SHIP_TYPES.forEach(function (s) {
     var o = document.createElement('option');
@@ -1439,6 +1788,37 @@ function initCompare() {
       name: '方案 ' + (cmpScenarios.length + 1) + '（' + (currentResult.mode === 'power' ? '功率航速' : '燃油') + '）',
       attained: currentResult.attained
     });
+    renderScenarioRows();
+    computeCompare();
+    $('compareCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('cmpSpeedBatch').addEventListener('click', function () {
+    if (!currentInput || currentInput.mode !== 'power' || num(currentInput.speedKn, 0) <= 0) {
+      showError('请先在上方用「按功率 / 航速」模式计算一次，再按航速批量生成方案。');
+      return;
+    }
+    var v0 = num(currentInput.speedKn, 0);
+    var speeds = [v0, v0 - 0.5, v0 - 1.0, v0 - 1.5];
+    cmpSyncFromInputs();
+    if (currentInput) {
+      $('cmpShipType').value = currentInput.shipType;
+      $('cmpCapacity').value = currentInput.capacity;
+      updateCmpCapacityLabel();
+    }
+    var added = 0;
+    speeds.forEach(function (v) {
+      if (v <= 0) return;
+      var trial = Object.assign({}, currentInput, { speedKn: v });
+      var rr = calcCII(trial);
+      if (rr.error) return;
+      cmpScenarios.push({
+        name: '航速 ' + fixed(v, 1) + ' 节',
+        attained: rr.attained
+      });
+      added++;
+    });
+    if (!added) { showError('未能生成航速方案，请检查功率模式参数。'); return; }
+    showError('');
     renderScenarioRows();
     computeCompare();
     $('compareCard').scrollIntoView({ behavior: 'smooth', block: 'start' });

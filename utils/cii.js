@@ -203,6 +203,9 @@ function calcCII(input) {
   var auxFuelT = 0;
   var sailingHours = 0;
   var portHours = 0;
+  var autoLoad = false;
+  var refSpeedKn = 13.5;
+  var effMainLoadPct = input.mainLoadPct;
 
   if (input.mode === 'fuel') {
     mainFuelT = num(input.mainFuelT, 0);
@@ -225,8 +228,18 @@ function calcCII(input) {
     var mainSfoc = num(input.mainSfoc, mainFuel.sfocMain);
     var auxSfoc = num(input.auxSfoc, auxFuel.sfocAux);
     if (mainSfoc <= 0 || auxSfoc <= 0) return { error: '比油耗 SFOC 必须大于 0' };
+    // 螺旋桨定律：主机功率 ∝ 航速³。默认关闭，保持原「负荷率固定」行为；
+    // 勾选时，填写的主机负荷率视为参考航速下的负荷，按 (实际航速/参考航速)³ 修正。
+    autoLoad = input.autoLoad === true || input.autoLoad === 'true' || input.autoLoad === 'on';
+    refSpeedKn = num(input.refSpeedKn, 13.5);
+    if (autoLoad && refSpeedKn <= 0) return { error: '参考航速必须大于 0' };
+    effMainLoadPct = mainLoadPct;
+    if (autoLoad) {
+      effMainLoadPct = mainLoadPct * Math.pow(speedKn / refSpeedKn, 3);
+      if (effMainLoadPct > 100) effMainLoadPct = 100;
+    }
     sailingHours = distance / speedKn;
-    mainFuelT = meKw * (mainLoadPct / 100) * sailingHours * mainSfoc / 1e6;
+    mainFuelT = meKw * (effMainLoadPct / 100) * sailingHours * mainSfoc / 1e6;
     auxFuelT = auxKw * (auxLoadPct / 100) * (sailingHours + portHours) * auxSfoc / 1e6;
     if (mainFuelT + auxFuelT <= 0) return { error: '按功率航速估算的燃油量为 0，请检查负荷率' };
   }
@@ -270,6 +283,9 @@ function calcCII(input) {
     co2T: co2T,
     sailingHours: sailingHours,
     portHours: portHours,
+    autoLoad: autoLoad,
+    refSpeedKn: refSpeedKn,
+    effMainLoadPct: effMainLoadPct,
     reference: ref,
     attained: attained,
     requiredBase: requiredBase,
