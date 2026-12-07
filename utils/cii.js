@@ -293,6 +293,7 @@ function calcCII(input) {
     attained2030: last.attained,
     required2030: last.required,
     rating2030: last.rating,
+    flatRating2030: ratingOf(attained / last.required, input.shipType, capacity),
     boundary: boundary,
     rows: rows,
     improvePct: improvePct

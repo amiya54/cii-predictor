@@ -460,7 +460,7 @@
     <div class="field">
       <label for="improvePct">预计每年碳强度改善率（%）</label>
       <input id="improvePct" type="number" value="0" placeholder="0 表示保持当前水平">
-      <span class="hint">用于预测未来实达 CII；要求 CII 按 IMO 折减系数逐年收紧。</span>
+      <span class="hint">自基准年<b>次年起</b>生效：改变 2030 预测、逐年表和趋势图斜率；基准年的实达 CII 与评级不变。想看效果可直接翻到「2030 年预测」卡片对比评级。</span>
     </div>
 
     <div class="actions">
@@ -791,6 +791,7 @@ function calcCII(input) {
     autoLoad: autoLoad, refSpeedKn: refSpeedKn, effMainLoadPct: effMainLoadPct,
     reference: ref, attained: attained, requiredBase: requiredBase, ratingBase: rows[0].rating,
     attained2030: last.attained, required2030: last.required, rating2030: last.rating,
+    flatRating2030: ratingOf(attained / last.required, input.shipType, capacity),
     boundary: boundary, rows: rows, improvePct: improvePct
   };
 }
@@ -947,8 +948,14 @@ function renderResult(r) {
       fixed((row.ratio - 1) * 100, 1) + '%</td><td>' + badgeHtml(row.rating) + '</td></tr>';
   });
   $('tableBody').innerHTML = html;
-  $('resultNote').textContent = '实达 CII 按「每年改善 ' + fixed(r.improvePct, 1) +
-    '%」外推；要求 CII 按 IMO 折减系数逐年收紧。估算值不等同船级社签发的正式评级。';
+  var note = '实达 CII 按「每年改善 ' + fixed(r.improvePct, 1) + '%」外推；要求 CII 按 IMO 折减系数逐年收紧。';
+  if (r.improvePct > 0 && r.baseYear < 2030) {
+    var flat2030 = r.attained;
+    note += '效果对比：不改善则 2030 年实达 ' + fixed(flat2030, 3) + '（评级 ' + r.flatRating2030 +
+      '）；按当前改善率则 ' + fixed(r.attained2030, 3) + '（评级 ' + r.rating2030 + '）。';
+  }
+  note += '估算值不等同船级社签发的正式评级。';
+  $('resultNote').textContent = note;
   renderAdvice(r, currentInput);
   $('results').className = 'card results show';
 }
