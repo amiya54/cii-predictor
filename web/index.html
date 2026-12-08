@@ -540,9 +540,14 @@
 
     <div class="cmp-scenarios">
       <div class="cmp-scenarios-head">
-        <span></span><span>方案名称</span><span>实达 CII（基准年）</span><span>操作</span>
+        <span></span><span>方案名称</span><span id="cmpAttHeader">实达 CII（基准年）</span><span>操作</span>
       </div>
       <div id="cmpScenarios"></div>
+    </div>
+
+    <div class="field" style="margin:10px 0 2px">
+      <label class="checkline"><input id="cmpAutoImprove" type="checkbox"><span>实达 CII 按年改善（开启后以 2023 年为起点逐年下降）</span></label>
+      <span id="cmpImproveWrap" style="display:none;margin-left:18px">每年改善 <input id="cmpImprovePct" type="number" step="0.1" value="0" style="width:72px"> %</span>
     </div>
 
     <div class="actions">
@@ -575,7 +580,7 @@
       <div class="section-title" style="margin-top:18px">逐年评级表（CIIRef = 当年要求 CII）</div>
       <div class="note">CIIRef 只由「船型 + 容量 + 年份」决定（参考线 × 当年折减系数），与各方案无关，所以每一方案该行数字相同；方案之间真正比的是同一行 CIIRef 下的评级颜色。改船型、DWT 或方案实达值会即时重算。</div>
       <div class="table-scroll"><table class="cmp-table" id="cmpTable"></table></div>
-      <div class="note">评级按 MEPC.354(78) 船型边界判定；方案实达 CII 为填入值，不随年份自动改善。若需逐年改善，请在上方按预测模式算好后再加入对比。</div>
+      <div class="note" id="cmpRatingNote">评级按 MEPC.354(78) 船型边界判定；当前各方案实达 CII 各年相同（固定值）。勾选上方「实达 CII 按年改善」后，填入值视为 2023 年基准，按 (1−r%)^(年−2023) 逐年下降，评级随之变化。CIIRef 行始终不变。</div>
     </div>
   </section>
 
@@ -1246,7 +1251,9 @@ function cmpSave() {
     localStorage.setItem(CMP_STORE_KEY, JSON.stringify({
       type: $('cmpShipType') ? $('cmpShipType').value : 'lng',
       capacity: $('cmpCapacity') ? $('cmpCapacity').value : '97552',
-      scenarios: cmpScenarios
+      scenarios: cmpScenarios,
+      autoImprove: $('cmpAutoImprove') ? $('cmpAutoImprove').checked : false,
+      improvePct: $('cmpImprovePct') ? $('cmpImprovePct').value : '0'
     }));
   } catch (e) { /* 本地存储不可用时仅影响留档 */ }
 }
@@ -1300,6 +1307,8 @@ function computeCompare(quiet) {
     return;
   }
   if (!quiet) showError('');
+  var autoImprove = $('cmpAutoImprove').checked;
+  var improvePct = num($('cmpImprovePct').value, 0);
   var ref = referenceCII(type, capacity);
   var boundary = boundaryVector(type, capacity);
   var years = [];
@@ -1316,18 +1325,26 @@ function computeCompare(quiet) {
       attained: s.attained,
       color: CMP_COLORS[i % CMP_COLORS.length],
       cells: years.map(function (yr) {
+        // 默认各年固定；勾选「按年改善」后以 2023 为基准递减
+        var att = autoImprove ? s.attained * Math.pow(1 - improvePct / 100, yr.year - 2023) : s.attained;
         return {
-          year: yr.year, attained: s.attained, req: yr.req,
-          rating: ratingOf(s.attained / yr.req, type, capacity)
+          year: yr.year, attained: att, req: yr.req,
+          rating: ratingOf(att / yr.req, type, capacity)
         };
       })
     };
   });
-  cmpResult = { type: type, capacity: capacity, ref: ref, years: years, rows: rows };
+  cmpResult = { type: type, capacity: capacity, ref: ref, years: years, rows: rows,
+    autoImprove: autoImprove, improvePct: improvePct };
   cmpSave();
   var ship = getShipType(type);
   $('cmpSummary').textContent = '船型：' + ship.label + ' · ' + ship.cap + ' ' + fixed(capacity, 0) +
-    ' · 参考线 ' + fixed(ref, 3) + ' · ' + rows.length + ' 个方案 · 2023—2030 年';
+    ' · 参考线 ' + fixed(ref, 3) + ' · ' + rows.length + ' 个方案 · 2023—2030 年' +
+    (autoImprove ? ' · 实达值按每年改善 ' + fixed(improvePct, 1) + '% 递减' : ' · 实达值各年固定');
+  $('cmpAttHeader').textContent = autoImprove ? '实达 CII（2023 / 年改善 ' + fixed(improvePct, 1) + '%）' : '实达 CII（基准年，固定）';
+  $('cmpRatingNote').innerHTML = autoImprove
+    ? '评级按 MEPC.354(78) 船型边界判定；当前各方案填入值视为 <b>2023 年</b>实达 CII，按 (1−' + fixed(improvePct, 1) + '%)<sup>年−2023</sup> 逐年下降，评级随之变化。CIIRef 行始终不变。'
+    : '评级按 MEPC.354(78) 船型边界判定；当前各方案实达 CII 各年相同（固定值）。勾选上方「实达 CII 按年改善」后，填入值视为 2023 年基准，按 (1−r%)^(年−2023) 逐年下降，评级随之变化。CIIRef 行始终不变。';
   $('cmpLegend').innerHTML = rows.map(function (r) {
     return '<span><i class="line" style="border-color:' + r.color + '"></i>' + esc(r.name) + '</span>';
   }).join('');
@@ -1376,7 +1393,9 @@ function drawCmpChart() {
   var plotH = cssH - top - bottom;
   var years = cmpResult.years;
   var all = [];
-  cmpResult.rows.forEach(function (r) { all.push(r.attained); });
+  cmpResult.rows.forEach(function (r) {
+    r.cells.forEach(function (c) { all.push(c.attained); });
+  });
   years.forEach(function (yr) { all.push(yr.b[0], yr.b[3]); });
   var yMin = Math.max(0, Math.floor(Math.min.apply(null, all) * 0.82));
   var yMax = Math.ceil(Math.max.apply(null, all) * 1.02);
@@ -1730,11 +1749,26 @@ function initCompare() {
     $('cmpShipType').value = saved.type || 'lng';
     $('cmpCapacity').value = saved.capacity || '97552';
     cmpScenarios = saved.scenarios;
+    $('cmpAutoImprove').checked = !!saved.autoImprove;
+    $('cmpImprovePct').value = saved.improvePct == null ? '0' : saved.improvePct;
   } else {
     $('cmpShipType').value = 'lng';
     cmpScenarios = demoScenarios();
   }
   updateCmpCapacityLabel();
+  function toggleImproveFields() {
+    $('cmpImproveWrap').style.display = $('cmpAutoImprove').checked ? 'inline' : 'none';
+  }
+  toggleImproveFields();
+  $('cmpAutoImprove').addEventListener('change', function () {
+    toggleImproveFields();
+    cmpSave();
+    if (cmpResult) computeCompare(true);
+  });
+  $('cmpImprovePct').addEventListener('input', function () {
+    cmpSave();
+    if (cmpResult) computeCompare(true);
+  });
 
   $('cmpShipType').addEventListener('change', function () {
     updateCmpCapacityLabel();
@@ -1775,6 +1809,9 @@ function initCompare() {
   $('cmpLoadDemo').addEventListener('click', function () {
     $('cmpShipType').value = 'lng';
     $('cmpCapacity').value = '97552';
+    // 图中示例是固定实达值，关闭逐年改善以逐格复现
+    $('cmpAutoImprove').checked = false;
+    toggleImproveFields();
     updateCmpCapacityLabel();
     cmpScenarios = demoScenarios();
     renderScenarioRows();
