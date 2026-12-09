@@ -327,6 +327,54 @@
     .cmp-scenarios-head, .scenario-row { grid-template-columns: 12px 1fr 110px 48px; }
     .scenario-row .att span { display: none; }
   }
+
+  /* ===== 参数说明气泡 ===== */
+  .hint-q {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; margin-left: 5px; vertical-align: 1px;
+    border-radius: 50%; background: #dbeafe; color: #1d4ed8;
+    font-size: 11px; font-weight: 800; line-height: 1; cursor: help;
+    position: relative; outline: none;
+  }
+  .hint-q:hover, .hint-q:focus { background: #bfdbfe; }
+  .hint-q::after {
+    content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px);
+    transform: translateX(-50%); width: 250px; padding: 9px 11px;
+    background: #0b2545; color: #fff; border-radius: 8px;
+    font-size: 12px; font-weight: 400; line-height: 1.55; text-align: left;
+    white-space: normal; box-shadow: 0 8px 20px rgba(11,37,69,.25);
+    opacity: 0; visibility: hidden; transition: opacity .12s; z-index: 60; pointer-events: none;
+  }
+  .hint-q:hover::after, .hint-q:focus::after { opacity: 1; visibility: visible; }
+  .checkline .hint-q { flex: 0 0 auto; }
+
+  /* ===== 口径 / 年份边界说明 ===== */
+  .scope-note {
+    margin-top: 14px; padding: 12px 15px; border-radius: 10px;
+    background: #f7f9fc; border: 1px dashed #cbd5e1;
+    font-size: 12px; color: #52606d; line-height: 1.75;
+  }
+  .scope-note b { color: var(--navy); }
+  .scope-note .scope-item { margin: 2px 0; }
+
+  /* ===== 打印 / 存 PDF ===== */
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    html, body { background: #fff !important; color: #172b4d !important; }
+    .app { max-width: none !important; padding: 0 !important; }
+    .brandbar { margin: 0 !important; padding: 8px 0 !important; border-bottom: 2px solid #e0a524 !important; }
+    .brand-logo img { height: 34px !important; }
+    .brand-tag, header.hero, .error-banner, .actions, .btn, button,
+    .app > section.card:not(#results), .no-print, .hint-q { display: none !important; }
+    .app > section.card { box-shadow: none !important; border: none !important; margin: 0 !important; }
+    .card::before { display: none !important; }
+    #results { display: block !important; }
+    .kpi, .meta-grid, .advice-box, .scope-note { box-shadow: none !important; break-inside: avoid; }
+    canvas { max-width: 100% !important; border: 1px solid #cbd5e1 !important; }
+    table, .kpi-row, .chart-wrap { break-inside: avoid; }
+    thead { display: table-header-group; }
+    footer { border-top: 1px solid #cbd5e1 !important; }
+  }
 </style>
 </head>
 <body>
@@ -358,6 +406,7 @@
       <div class="field">
         <label for="capacity" id="capacityLabel">载重吨 DWT</label>
         <input id="capacity" type="number" value="63500" placeholder="例如 63500">
+        <span class="hint">船型决定用 DWT 还是总吨 GT 作分母；集装箱 / 客船多按 GT。</span>
       </div>
       <div class="field">
         <label for="baseYear">基准年份</label>
@@ -366,6 +415,7 @@
       <div class="field">
         <label for="distanceNm">年航行海里</label>
         <input id="distanceNm" type="number" value="55000" placeholder="例如 55000">
+        <span class="hint">CII 分母 = 载重吨 × 海里，是全年营运的合计里程。</span>
       </div>
     </div>
 
@@ -407,11 +457,11 @@
     <div class="mode-panel active" id="panel-fuel">
       <div class="grid">
         <div class="field">
-          <label for="mainFuelT">主机燃油消耗（吨/年）</label>
+          <label for="mainFuelT">主机燃油消耗（吨/年）<span class="hint-q" tabindex="0" data-tip="全年主机燃油消耗总量（吨）。可直接取航海日志或加油记录的年度合计。">?</span></label>
           <input id="mainFuelT" type="number" value="5200" placeholder="例如 5200">
         </div>
         <div class="field">
-          <label for="auxFuelT">辅机燃油消耗（吨/年）</label>
+          <label for="auxFuelT">辅机燃油消耗（吨/年）<span class="hint-q" tabindex="0" data-tip="全年辅机 / 发电机燃油消耗总量（吨），含航行与在港期间。">?</span></label>
           <input id="auxFuelT" type="number" value="400" placeholder="例如 400">
         </div>
       </div>
@@ -420,35 +470,35 @@
     <div class="mode-panel" id="panel-power">
       <div class="grid three">
         <div class="field">
-          <label for="mainLoadPct">主机常用负荷率（%）</label>
+          <label for="mainLoadPct">主机常用负荷率（%）<span class="hint-q" tabindex="0" data-tip="主机在航行中的平均负荷占额定功率 MCR 的百分比。散货船典型 70—85%。若勾选下方螺旋桨定律修正，此值视为参考航速下的负荷。">?</span></label>
           <input id="mainLoadPct" type="number" value="80" placeholder="80">
         </div>
         <div class="field">
-          <label for="auxLoadPct">辅机负荷率（%）</label>
+          <label for="auxLoadPct">辅机负荷率（%）<span class="hint-q" tabindex="0" data-tip="辅机在航行与停泊期间的平均负荷百分比。典型 30—50%。辅机耗油按（航行小时＋港口小时）计。">?</span></label>
           <input id="auxLoadPct" type="number" value="30" placeholder="30">
         </div>
         <div class="field">
-          <label for="speedKn">服务航速（节）</label>
+          <label for="speedKn">服务航速（节）<span class="hint-q" tabindex="0" data-tip="船舶营运的典型航速。用于把年航行海里换算为航行小时：航行小时 = 海里 ÷ 航速。航速降低会同时减少主机负荷与油耗。">?</span></label>
           <input id="speedKn" type="number" value="13.5" placeholder="13.5">
         </div>
         <div class="field">
-          <label for="portDays">港口 / 锚泊天数（天/年）</label>
+          <label for="portDays">港口 / 锚泊天数（天/年）<span class="hint-q" tabindex="0" data-tip="船舶在港或锚泊、使用辅机（或锅炉）的年天数。这段时间的辅机油耗计入，主机不计。">?</span></label>
           <input id="portDays" type="number" value="4" placeholder="4">
         </div>
         <div class="field">
-          <label for="mainSfoc">主机比油耗 SFOC（g/kWh）</label>
+          <label for="mainSfoc">主机比油耗 SFOC（g/kWh）<span class="hint-q" tabindex="0" data-tip="Specific Fuel Oil Consumption：主机每输出 1 kWh 功消耗的燃油克数。越低越省油。现代低速机典型 165—185 g/kWh。">?</span></label>
           <input id="mainSfoc" type="number" value="175" placeholder="175">
         </div>
         <div class="field">
-          <label for="auxSfoc">辅机比油耗 SFOC（g/kWh）</label>
+          <label for="auxSfoc">辅机比油耗 SFOC（g/kWh）<span class="hint-q" tabindex="0" data-tip="辅机每输出 1 kWh 消耗的燃油克数，通常高于主机。典型 195—215 g/kWh。">?</span></label>
           <input id="auxSfoc" type="number" value="205" placeholder="205">
         </div>
         <div class="field" style="grid-column:1/-1">
-          <label class="checkline"><input id="autoLoad" type="checkbox"><span>按螺旋桨定律自动修正主机负荷（航速降 → 主机负荷按 V³ 下降）</span></label>
+          <label class="checkline"><input id="autoLoad" type="checkbox"><span>按螺旋桨定律自动修正主机负荷（航速降 → 主机负荷按 V³ 下降）<span class="hint-q" tabindex="0" data-tip="螺旋桨定律：主机功率约与航速的三次方成正比。勾选后，填的负荷率视为参考航速下的值；实际航速低于参考航速时，主机负荷按 (实际航速÷参考航速)³ 自动下调，油耗随之下降。适合评估减速航行效果。">?</span></span></label>
           <span class="hint">勾选后，上面的「主机常用负荷率」视为参考航速下的负荷率；改服务航速会自动换算主机负荷。辅机负荷率不受影响。</span>
         </div>
         <div class="field" id="refSpeedField" style="display:none">
-          <label for="refSpeedKn">参考航速（节）</label>
+          <label for="refSpeedKn">参考航速（节）<span class="hint-q" tabindex="0" data-tip="主机常用负荷率对应的航速，即螺旋桨定律的基准点。例如填 13.5 节、负荷 80%，表示 13.5 节时主机负荷 80%。">?</span></label>
           <input id="refSpeedKn" type="number" value="13.5" placeholder="13.5">
           <span class="hint">主机常用负荷率对应的航速。</span>
         </div>
@@ -458,9 +508,14 @@
     <div class="divider"></div>
     <div class="section-title">4. 预测假设</div>
     <div class="field">
-      <label for="improvePct">预计每年碳强度改善率（%）</label>
+      <label for="improvePct">预计每年碳强度改善率（%）<span class="hint-q" tabindex="0" data-tip="假设实达 CII 每年下降的百分比（如 2 表示每年降 2%）。自基准年次年起复利生效：2030 实达值 = 基准值 ×(1−r%)^年数。仅影响未来预测，不改变基准年数值。">?</span></label>
       <input id="improvePct" type="number" value="0" placeholder="0 表示保持当前水平">
       <span class="hint">自基准年<b>次年起</b>生效：改变 2030 预测、逐年表和趋势图斜率；基准年的实达 CII 与评级不变。想看效果可直接翻到「2030 年预测」卡片对比评级。</span>
+    </div>
+
+    <div class="scope-note">
+      <div class="scope-item">· <b>绿色燃料与 CII 评级：</b>本工具的 CII 按 <b>TtW（燃烧端）</b>口径计算——绿色甲醇 / 生物燃料在船上燃烧同样排放 CO₂，因此仅把燃料换成"绿色"不会直接改善本工具的 CII 评级。其减排价值体现在 <b>WtW（全生命周期）</b>与 FuelEU 等法规中，本工具未计入。</div>
+      <div class="scope-item">· <b>年份边界：</b>要求 CII 的折减系数（Z）由 IMO 规定至 <b>2030 年</b>（MEPC.338(76) / 400(83)）；2031—2035 年的 Z 因子尚未定稿，故本工具预测截至 2030 年。</div>
     </div>
 
     <div class="actions">
@@ -472,7 +527,13 @@
   </section>
 
   <section class="card results" id="results">
-    <div class="section-title">估算结果</div>
+    <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <span>估算结果</span>
+      <span class="actions" style="margin-top:0">
+        <button class="btn-secondary" id="copySummaryBtn">复制文字结论</button>
+        <button class="btn-secondary" id="printBtn">打印 / 存 PDF</button>
+      </span>
+    </div>
     <div class="kpi-row">
       <div class="kpi">
         <div class="label" id="baseLabel">2026 年实达 CII</div>
@@ -1181,6 +1242,14 @@ function bindEvents() {
   $('calcBtn').addEventListener('click', calculate);
   $('saveBtn').addEventListener('click', saveRecord);
   $('reportBtn').addEventListener('click', exportReport);
+  $('copySummaryBtn').addEventListener('click', function () {
+    if (!currentResult) { showError('请先计算 CII，再复制结论。'); return; }
+    copyText(buildConclusionText(), '文字结论已复制，可直接粘贴到 PPT / 微信 / 邮件。');
+  });
+  $('printBtn').addEventListener('click', function () {
+    if (!currentResult) { showError('请先计算 CII，再打印报告。'); return; }
+    window.print();
+  });
   $('clearBtn').addEventListener('click', function () {
     fillForm({
       mode: 'fuel', shipType: 'bulk', capacity: '63500', baseYear: '2026', distanceNm: '55000',
@@ -1497,6 +1566,23 @@ function cmpTableTSV() {
     lines.push(['', 'CIIRef'].concat(r.cells.map(function (c) { return fixed(c.req, 2); })).join('\t'));
   });
   return lines.join('\n');
+}
+/* 生成一句话文字结论，便于贴进 PPT / 微信 / 邮件 */
+function buildConclusionText() {
+  if (!currentResult || !currentInput) return '';
+  var r = currentResult, inp = currentInput;
+  var ship = r.shipLabel + ' ' + fixed(r.capacity, 0) + ' ' + r.capacityLabel;
+  var base = r.baseYear + ' 年实达 CII ' + fixed(r.attained, 3) + '（评级 ' + r.ratingBase + '，要求 ' + fixed(r.requiredBase, 3) + '）';
+  var tail = '';
+  if (r.improvePct > 0 && r.baseYear < 2030) {
+    tail = '；若每年碳强度改善 ' + fixed(r.improvePct, 1) + '%，2030 年预测 ' + fixed(r.attained2030, 3) +
+      '（评级 ' + r.rating2030 + '，要求 ' + fixed(r.required2030, 3) + '）' +
+      '；若维持现状不改善，2030 年评级 ' + r.flatRating2030 + '。';
+  } else {
+    tail = '；按当前水平外推，2030 年预测 ' + fixed(r.attained2030, 3) + '（评级 ' + r.rating2030 + '，要求 ' + fixed(r.required2030, 3) + '）。';
+  }
+  return '【CII 碳强度预测】' + ship + '：' + base + tail +
+    '\n口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级；仅供内部预研，不等同船级社正式评级。';
 }
 function copyText(text, okMsg) {
   function fallback() {
