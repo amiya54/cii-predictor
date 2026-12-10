@@ -357,6 +357,33 @@
   .scope-note b { color: var(--navy); }
   .scope-note .scope-item { margin: 2px 0; }
 
+  /* ===== 计算明细（可核验）与敏感性速览 ===== */
+  .verify-toggle {
+    margin-top: 16px; font-size: 13px; color: var(--blue); cursor: pointer;
+    user-select: none; display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 0; font-weight: 600;
+  }
+  .verify-toggle:hover { color: var(--blue-dark); }
+  .verify-toggle .caret { display: inline-block; transition: transform .15s; }
+  .verify-toggle.open .caret { transform: rotate(90deg); }
+  .verify-panel { display: none; margin-top: 10px; }
+  .verify-panel.show { display: block; }
+  .verify-steps {
+    width: 100%; border-collapse: collapse; font-size: 12.5px;
+    border: 1px solid #dbe4ee; border-radius: 10px; overflow: hidden;
+  }
+  .verify-steps th, .verify-steps td { padding: 8px 11px; text-align: left; border-bottom: 1px solid #eef2f7; }
+  .verify-steps th { background: #f1f5f9; color: #475569; font-weight: 700; }
+  .verify-steps td.step-no { color: #94a3b8; width: 30px; }
+  .verify-steps td.formula { font-family: "SFMono-Regular", Consolas, monospace; color: #0b2545; }
+  .verify-steps td.val { text-align: right; font-weight: 700; color: var(--navy); white-space: nowrap; }
+  .verify-steps tr:last-child td { border-bottom: none; background: #fffdf7; }
+  .sens-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+  .sens-table th, .sens-table td { padding: 7px 10px; text-align: center; border-bottom: 1px solid #eef2f7; }
+  .sens-table th { background: #f1f5f9; color: #475569; font-weight: 700; }
+  .sens-table tr.cur td { background: #f0f6ff; font-weight: 700; }
+  .sens-table td.badge-cell { font-weight: 800; }
+
   /* ===== 打印 / 存 PDF ===== */
   @media print {
     @page { size: A4; margin: 12mm; }
@@ -580,6 +607,27 @@
       <div class="advice-title">2030 达标反算 · 以保 C 级为例</div>
       <div id="adviceBody"></div>
     </div>
+
+    <div class="verify-toggle" id="verifyToggle"><span class="caret">▶</span><span>计算明细（可核验）</span></div>
+    <div class="verify-panel" id="verifyPanel">
+      <table class="verify-steps">
+        <thead><tr><th>步骤</th><th>计算式</th><th style="text-align:right">数值</th></tr></thead>
+        <tbody id="verifySteps"></tbody>
+      </table>
+      <div class="scope-note" style="margin-top:12px">
+        <div class="scope-item">· 以上按 <b>MEPC.352(78)</b> 定义、<b>MEPC.353(78)</b> 参考线、<b>MEPC.354(78)</b> 评级边界、<b>MEPC.338(76)/400(83)</b> 折减系数、<b>MEPC.364(79)</b> 燃油 CF 计算，可逐行核对。</div>
+        <div class="scope-item">· <b>未计入 MEPC.355(78) 修正系数与航次调整</b>（冰区航行、船对船转运、穿梭油轮、气体船货物冷却、油轮卸货泵等）。这些修正通常使核验评级<b>更有利</b>；本工具结果为未修正的保守估计，不等同船级社签发的正式评级。</div>
+      </div>
+    </div>
+
+    <div class="verify-toggle" id="sensToggle"><span class="caret">▶</span><span>评级敏感性速览（CO₂ ±20%）</span></div>
+    <div class="verify-panel" id="sensPanel">
+      <span class="hint">假设运输工作量（DWT × 海里）不变，仅燃油 CO₂ 变化，看基准年与 2030 评级如何移动。用于快速判断"离下一档边界还有多远"。</span>
+      <table class="sens-table">
+        <thead><tr><th>CO₂ 变化</th><th id="sensBaseYearH">基准年实达 CII</th><th>基准年评级</th><th>2030 实达 CII</th><th>2030 评级</th></tr></thead>
+        <tbody id="sensBody"></tbody>
+      </table>
+    </div>
   </section>
 
   <section class="card" id="compareCard">
@@ -657,7 +705,8 @@
 
   <footer>
     <div class="footer-brand">招商船舶孖洲岛基地 · CMI MAZHOU ISLAND BASE（深圳友联船厂）</div>
-    估算口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级 · MEPC.364(79) 燃油 CF。<br>
+    估算口径：MEPC.352(78) 定义 · MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级 · MEPC.364(79) 燃油 CF。<br>
+    未计入 MEPC.355(78) 修正系数与航次调整，结果为未修正的保守估计，实际核验评级通常更有利。<br>
     结果仅供内部预研，不等同船级社签发的正式 CII 评级。
   </footer>
 </div>
@@ -965,6 +1014,43 @@ function fillForm(input) {
 function toggleRefSpeedField() {
   $('refSpeedField').style.display = $('autoLoad').checked ? 'block' : 'none';
 }
+/* 计算明细：把内核每一步展开，便于逐行核对 */
+function renderVerify(r) {
+  var inp = currentInput || {};
+  var seg = getRefSegment(inp.shipType, r.capacity);
+  var mainFuel = getFuel(inp.mainFuel), auxFuel = getFuel(inp.auxFuel);
+  var z = Z_FACTORS[r.baseYear];
+  var b = r.boundary;
+  var work = r.capacity * r.distanceNm;
+  var mainCo2 = r.mainFuelT * mainFuel.cf, auxCo2 = r.auxFuelT * auxFuel.cf;
+  var rows = [
+    ['1', '主机 CO₂ = 油耗 × CF', fixed(r.mainFuelT, 1) + ' t × ' + fixed(mainFuel.cf, 3) + ' = ' + fixed(mainCo2, 0) + ' t（' + r.mainFuelLabel + '）'],
+    ['2', '辅机 CO₂ = 油耗 × CF', fixed(r.auxFuelT, 1) + ' t × ' + fixed(auxFuel.cf, 3) + ' = ' + fixed(auxCo2, 0) + ' t（' + r.auxFuelLabel + '）'],
+    ['3', '总 CO₂ = 主机 + 辅机', fixed(r.co2T, 0) + ' t'],
+    ['4', '运输工作量 = ' + r.capacityLabel + ' × 海里', fixed(r.capacity, 0) + ' × ' + fixed(r.distanceNm, 0) + ' = ' + (work / 1e6).toFixed(0) + ' M·' + r.capacityLabel + '·nm'],
+    ['5', '实达 CII = CO₂×10⁶ ÷ 工作量', fixed(r.co2T, 0) + '×10⁶ ÷ ' + (work / 1e6).toFixed(0) + 'M = <b>' + fixed(r.attained, 3) + '</b>'],
+    ['6', '参考线 = a × ' + r.capacityLabel + '⁻ᶜ', 'a=' + seg.a.toExponential(3) + '，c=' + fixed(seg.c, 4) + ' → <b>' + fixed(r.reference, 3) + '</b>'],
+    ['7', '要求 CII = 参考线 ×(1−Z)', fixed(r.reference, 3) + ' ×(1−' + fixed(z * 100, 3) + '%) = <b>' + fixed(r.requiredBase, 3) + '</b>（' + r.baseYear + '）'],
+    ['8', '相对要求 = 实达 ÷ 要求', fixed(r.attained, 3) + ' ÷ ' + fixed(r.requiredBase, 3) + ' = ' + fixed((r.attained / r.requiredBase - 1) * 100, 1) + '%'],
+    ['9', '评级边界 = 要求 × 边界系数', 'A/B ' + fixed(r.requiredBase * b[0], 2) + ' · B/C ' + fixed(r.requiredBase * b[1], 2) + ' · C/D ' + fixed(r.requiredBase * b[2], 2) + ' · D/E ' + fixed(r.requiredBase * b[3], 2)],
+    ['10', '评级 = 相对要求落在哪一档', '实达/要求 = ' + fixed(r.attained / r.requiredBase, 3) + ' → <b>' + r.ratingBase + '</b>']
+  ];
+  $('verifySteps').innerHTML = rows.map(function (x) {
+    return '<tr><td class="step-no">' + x[0] + '</td><td class="formula">' + x[1] + '</td><td class="val">' + x[2] + '</td></tr>';
+  }).join('');
+  $('sensBaseYearH').textContent = r.baseYear + ' 实达 CII';
+  var deltas = [-20, -10, 0, 10, 20];
+  var sens = deltas.map(function (d) {
+    var att = r.attained * (1 + d / 100);
+    var baseRating = ratingOf(att / r.requiredBase, inp.shipType, r.capacity);
+    var att30 = r.attained2030 * (1 + d / 100);
+    var rating30 = ratingOf(att30 / r.required2030, inp.shipType, r.capacity);
+    return '<tr' + (d === 0 ? ' class="cur"' : '') + '><td>' + (d > 0 ? '+' : '') + d + '%</td><td>' + fixed(att, 3) +
+      '</td><td class="badge-cell">' + badgeHtml(baseRating) + '</td><td>' + fixed(att30, 3) +
+      '</td><td class="badge-cell">' + badgeHtml(rating30) + '</td></tr>';
+  }).join('');
+  $('sensBody').innerHTML = sens;
+}
 function renderResult(r) {
   $('baseLabel').textContent = r.baseYear + ' 年实达 CII';
   $('attainedText').textContent = fixed(r.attained, 3);
@@ -1023,6 +1109,7 @@ function renderResult(r) {
   note += '估算值不等同船级社签发的正式评级。';
   $('resultNote').textContent = note;
   renderAdvice(r, currentInput);
+  renderVerify(r);
   $('results').className = 'card results show';
 }
 /* 反算：2030 保 C 级所需的年改善率 / 减排量 / 降速幅度 */
@@ -1238,6 +1325,14 @@ function bindEvents() {
   $('autoLoad').addEventListener('change', toggleRefSpeedField);
   $('showHistory').addEventListener('change', function () {
     if (currentResult && currentInput) renderResult(currentResult);
+  });
+  [['verifyToggle', 'verifyPanel'], ['sensToggle', 'sensPanel']].forEach(function (pair) {
+    $(pair[0]).addEventListener('click', function () {
+      var panel = $(pair[1]), tog = $(pair[0]);
+      var show = !panel.classList.contains('show');
+      panel.classList.toggle('show', show);
+      tog.classList.toggle('open', show);
+    });
   });
   $('calcBtn').addEventListener('click', calculate);
   $('saveBtn').addEventListener('click', saveRecord);
@@ -1582,7 +1677,7 @@ function buildConclusionText() {
     tail = '；按当前水平外推，2030 年预测 ' + fixed(r.attained2030, 3) + '（评级 ' + r.rating2030 + '，要求 ' + fixed(r.required2030, 3) + '）。';
   }
   return '【CII 碳强度预测】' + ship + '：' + base + tail +
-    '\n口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级；仅供内部预研，不等同船级社正式评级。';
+    '\n口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级；未计 MEPC.355(78) 修正，实际核验通常更有利；仅供内部预研，不等同船级社正式评级。';
 }
 function copyText(text, okMsg) {
   function fallback() {
@@ -1823,7 +1918,7 @@ function exportReport() {
     line(pad, y, W - pad, y, '#dbe4ee', 1);
     ctx.fillStyle = '#8a9099'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
     ctx.fillText('估算口径：MEPC.353(78) 基线 · MEPC.338(76)/400(83) 折减 · MEPC.354(78) 评级 · MEPC.364(79) 燃油 CF。', pad, y + 20);
-    ctx.fillText('结果仅供内部预研，不等同船级社签发的正式 CII 评级。', pad, y + 38);
+    ctx.fillText('未计入 MEPC.355(78) 修正系数与航次调整，实际核验评级通常更有利；结果仅供内部预研，不等同正式评级。', pad, y + 38);
 
     downloadCanvasPng(cv, 'CII碳强度预测报告_' + r.baseYear + '.png');
   }
